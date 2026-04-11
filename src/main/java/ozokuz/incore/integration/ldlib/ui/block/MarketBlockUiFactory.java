@@ -103,11 +103,11 @@ public final class MarketBlockUiFactory {
             layout.gapAll(4);
         });
         body.addChildren(
-                lineLabel(Component.translatable("screen.incore.market.card.slot"), UIScreenTheme.Machine.TITLE_TEXT),
+                centeredLineLabel(Component.translatable("screen.incore.market.card.slot"), UIScreenTheme.Machine.TITLE_TEXT),
                 cardSlot(terminal)
         );
         if (meTerminal && terminal instanceof MarketTerminalMeBlockEntity me) {
-            body.addChild(boundLine(() -> Component.translatable(me.ae2Linked()
+            body.addChild(centeredBoundLine(() -> Component.translatable(me.ae2Linked()
                     ? (me.ae2Online() ? "screen.incore.market.ae2.online" : "screen.incore.market.ae2.offline")
                     : "screen.incore.market.ae2.unlinked")));
         }
@@ -394,14 +394,32 @@ public final class MarketBlockUiFactory {
         return label;
     }
 
+    private static Label centeredBoundLine(java.util.function.Supplier<Component> textSupplier) {
+        Label label = centeredLineLabel(Component.empty(), themeSecondary());
+        label.bind(DataBindingBuilder.componentS2C(textSupplier).build());
+        return label;
+    }
+
     private static Label lineLabel(Component text, int color) {
         Label label = new Label();
         label.setText(text);
+        label.getLayout().widthPercent(100);
         label.textStyle(style -> style
                 .adaptiveHeight(true)
                 .adaptiveWidth(false)
                 .textWrap(TextWrap.WRAP)
                 .textAlignHorizontal(Horizontal.LEFT)
+                .textColor(color));
+        return label;
+    }
+
+    private static Label centeredLineLabel(Component text, int color) {
+        Label label = lineLabel(text, color);
+        label.textStyle(style -> style
+                .adaptiveHeight(false)
+                .adaptiveWidth(false)
+                .textWrap(TextWrap.HIDE)
+                .textAlignHorizontal(Horizontal.CENTER)
                 .textColor(color));
         return label;
     }

@@ -76,6 +76,7 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
     private static final int TILE_HEIGHT = 42;
     private static final int TILE_GAP = 6;
     private static final int LIST_COLUMNS = 5;
+    private static final ResourceLocation SPUR_ITEM_ID = ResourceLocation.parse("numismatics:spur");
 
     private String currentJson = "";
     private MarketService.ScreenData data = emptyData();
@@ -123,7 +124,7 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
         data = parse(nextJson);
         syncSelection();
         if (firstLoad) {
-            viewMode = selectedItemId == null ? ViewMode.LIST : ViewMode.DETAIL;
+            viewMode = ViewMode.LIST;
         }
         clampQuantity();
         rebuild();
@@ -307,10 +308,10 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
 
         view.addChildren(
                 summaryPanel(selected),
-                chartPanel(Component.translatable("screen.incore.market.chart.intraday"), selected.candles(), 24, 152),
+                chartPanel(Component.translatable("screen.incore.market.chart.intraday"), selected.candles(), 24, 124),
                 chartPanel(Component.translatable("screen.incore.market.chart.month"), selected.candles(), 24 * 30, 0).layout(layout -> {
                     layout.flex(1);
-                    layout.minHeight(220);
+                    layout.minHeight(150);
                 })
         );
         return view;
@@ -334,8 +335,8 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
         });
         meta.addChildren(
                 textLine(Component.literal(selected.displayName()), UIScreenTheme.MarketShop.ITEM_NAME_TEXT),
-                textLine(Component.translatable("screen.incore.market.current_price", selected.currentPriceSpur()), UIScreenTheme.MarketShop.TEXT_PRIMARY),
-                textLine(Component.translatable("screen.incore.market.base_price", selected.basePriceSpur()), UIScreenTheme.MarketShop.TEXT_NEUTRAL),
+                labeledSpurLine(Component.literal("Current:"), selected.currentPriceSpur(), UIScreenTheme.MarketShop.TEXT_PRIMARY),
+                labeledSpurLine(Component.literal("Base:"), selected.basePriceSpur(), UIScreenTheme.MarketShop.TEXT_NEUTRAL),
                 textLine(Component.translatable("screen.incore.market.demand", formatDemand(selected.demandIndex())), UIScreenTheme.MarketShop.TEXT_NEUTRAL),
                 textLine(ownershipLabel(selected), UIScreenTheme.MarketShop.TEXT_MUTED)
         );
@@ -402,7 +403,7 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
                         ? "screen.incore.market.confirm_buy.title"
                         : "screen.incore.market.confirm_sell.title"), UIScreenTheme.MarketShop.TITLE_TEXT),
                 textLine(Component.literal(selected.displayName()), UIScreenTheme.MarketShop.ITEM_NAME_TEXT),
-                textLine(Component.translatable("screen.incore.market.confirm.rate_each", selected.currentPriceSpur()), UIScreenTheme.MarketShop.TEXT_MUTED),
+                labeledSpurLine(Component.literal("Each:"), selected.currentPriceSpur(), UIScreenTheme.MarketShop.TEXT_MUTED),
                 quantityControls(selected),
                 tradeSummary(selected),
                 modalButtons(selected)
@@ -576,7 +577,7 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
         });
         text.addChildren(
                 textLine(Component.literal(trim(item.displayName(), TILE_WIDTH - 30)), UIScreenTheme.MarketShop.TEXT_PRIMARY),
-                textLine(Component.literal(item.currentPriceSpur() + " spur"), UIScreenTheme.MarketShop.TEXT_PRIMARY),
+                spurValueLine(item.currentPriceSpur(), UIScreenTheme.MarketShop.TEXT_PRIMARY),
                 textLine(dayChangeInline(item), dayChangeColor(item.dayChangePercent()))
         );
 
@@ -589,14 +590,16 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
         panel.layout(layout -> {
             layout.width(230);
             layout.height(20);
+            layout.flexDirection(FlexDirection.ROW);
             layout.alignItems(AlignItems.CENTER);
             layout.justifyContent(AlignContent.END);
             layout.paddingHorizontal(10);
+            layout.gapAll(4);
         });
-        panel.addChild(textLine(
-                Component.translatable("screen.incore.market.balance", data.balanceSpur()),
-                UIScreenTheme.MarketShop.TEXT_POSITIVE
-        ));
+        panel.addChildren(
+                iconTextureBox(spurStack(), 12),
+                textLine(Component.literal(Integer.toString(data.balanceSpur())), UIScreenTheme.MarketShop.TEXT_POSITIVE).layout(layout -> layout.widthAuto())
+        );
         return panel;
     }
 
@@ -653,8 +656,41 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
         return label;
     }
 
+    private static UIElement labeledSpurLine(Component label, int amount, int color) {
+        UIElement row = new UIElement().layout(layout -> {
+            layout.widthPercent(100);
+            layout.flexDirection(FlexDirection.ROW);
+            layout.alignItems(AlignItems.CENTER);
+            layout.gapAll(4);
+        });
+        row.addChildren(
+                textLine(label, color).layout(layout -> layout.widthAuto()),
+                iconTextureBox(spurStack(), 12),
+                textLine(Component.literal(Integer.toString(amount)), color).layout(layout -> layout.widthAuto())
+        );
+        return row;
+    }
+
+    private static UIElement spurValueLine(int amount, int color) {
+        UIElement row = new UIElement().layout(layout -> {
+            layout.widthPercent(100);
+            layout.flexDirection(FlexDirection.ROW);
+            layout.alignItems(AlignItems.CENTER);
+            layout.gapAll(4);
+        });
+        row.addChildren(
+                iconTextureBox(spurStack(), 12),
+                textLine(Component.literal(Integer.toString(amount)), color).layout(layout -> layout.widthAuto())
+        );
+        return row;
+    }
+
     private static UIElement iconBox(String itemId, int size) {
         ItemStack stack = iconStack(itemId);
+        return iconTextureBox(stack, size);
+    }
+
+    private static UIElement iconTextureBox(ItemStack stack, int size) {
         return new UIElement().layout(layout -> {
             layout.width(size);
             layout.height(size);
@@ -668,6 +704,14 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
         }
         Item item = BuiltInRegistries.ITEM.get(id);
         return item == null || item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item);
+    }
+
+    private static ItemStack spurStack() {
+        Item item = BuiltInRegistries.ITEM.get(SPUR_ITEM_ID);
+        if (item == null || item == Items.AIR) {
+            return Items.GOLD_NUGGET.getDefaultInstance();
+        }
+        return item.getDefaultInstance();
     }
 
     private static ResourceLocation parseItemId(@Nullable String raw) {
@@ -947,24 +991,38 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
 
             int chartLeft = x + 6;
             int chartRight = x + width - 6;
-            int chartTop = y + 4;
-            int chartBottom = y + height - 8;
+            int chartTop = y + 8;
+            int chartBottom = y + height - 12;
             int chartHeight = Math.max(1, chartBottom - chartTop);
             int step = Math.max(1, (chartRight - chartLeft) / Math.max(1, visible.size() - 1));
 
+            for (int guide = 0; guide < 3; guide++) {
+                int guideY = chartTop + Math.round((chartHeight * guide) / 2.0F);
+                guiContext.graphics.fill(chartLeft, guideY, chartRight, guideY + 1, 0x33424D5F);
+            }
+
+            int previousX = chartLeft;
+            int previousCloseY = valueToY(visible.getFirst().close(), min, max, chartTop, chartHeight);
             for (int i = 0; i < visible.size(); i++) {
                 MarketService.CandleView candle = visible.get(i);
                 int cx = chartLeft + i * step;
-                int lowY = valueToY(candle.low(), min, max, chartTop, chartHeight);
-                int highY = valueToY(candle.high(), min, max, chartTop, chartHeight);
                 int closeY = valueToY(candle.close(), min, max, chartTop, chartHeight);
-                guiContext.graphics.fill(cx, highY, cx + 1, lowY + 1, UIScreenTheme.MarketShop.CHART_LINE);
+                if (i > 0) {
+                    int startX = Math.min(previousX, cx);
+                    int endX = Math.max(previousX, cx);
+                    guiContext.graphics.fill(startX, previousCloseY, endX + 1, previousCloseY + 1, UIScreenTheme.MarketShop.CHART_LINE);
+                    int verticalTop = Math.min(previousCloseY, closeY);
+                    int verticalBottom = Math.max(previousCloseY, closeY);
+                    guiContext.graphics.fill(cx, verticalTop, cx + 1, verticalBottom + 1, UIScreenTheme.MarketShop.CHART_LINE);
+                }
                 guiContext.graphics.fill(Math.max(chartLeft, cx - 1), closeY, Math.min(chartRight, cx + 2), closeY + 1, UIScreenTheme.MarketShop.TEXT_ACCENT);
+                previousX = cx;
+                previousCloseY = closeY;
             }
 
             Font font = Minecraft.getInstance().font;
             guiContext.graphics.drawString(font, Integer.toString(max), chartRight - font.width(Integer.toString(max)), y + 1, UIScreenTheme.MarketShop.CHART_MAX_TEXT, false);
-            guiContext.graphics.drawString(font, Integer.toString(min), chartRight - font.width(Integer.toString(min)), chartBottom - font.lineHeight + 2, UIScreenTheme.MarketShop.CHART_MIN_TEXT, false);
+            guiContext.graphics.drawString(font, Integer.toString(min), chartRight - font.width(Integer.toString(min)), chartBottom - font.lineHeight + 1, UIScreenTheme.MarketShop.CHART_MIN_TEXT, false);
         }
 
         private List<MarketService.CandleView> visibleCandles() {
