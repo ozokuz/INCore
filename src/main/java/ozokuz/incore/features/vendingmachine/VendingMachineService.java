@@ -4,7 +4,6 @@ import com.google.gson.Gson;
 import ozokuz.incore.Registration;
 import ozokuz.incore.features.tasks.DailyTaskEvents;
 import ozokuz.incore.features.battlepass.BattlePassTaskHooks;
-import ozokuz.incore.features.vendingmachine.network.VendingMachineNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -32,16 +31,14 @@ public final class VendingMachineService {
     private VendingMachineService() {
     }
 
-    public static void openVendingMachineScreen(ServerPlayer player, BlockPos vending_machinePos) {
+    public static String buildScreenJson(ServerPlayer player, BlockPos vending_machinePos) {
         VendingMachineBlockEntity vending_machine = getVendingMachineBlockEntity(player, vending_machinePos);
         if (vending_machine == null) {
-            player.sendSystemMessage(Component.translatable("incore.vending_machine.invalid_vending_machine"));
-            return;
+            return GSON.toJson(emptyScreenData(vending_machinePos));
         }
 
         ensureInventoryInitialized(player, vending_machine);
-        VendingMachineScreenData data = buildScreenData(player, vending_machinePos, vending_machine);
-        VendingMachineNetworking.openVendingMachineScreen(player, GSON.toJson(data));
+        return GSON.toJson(buildScreenData(player, vending_machinePos, vending_machine));
     }
 
     public static boolean purchase(
@@ -164,6 +161,16 @@ public final class VendingMachineService {
                 vending_machinePos.asLong(),
                 vending_machine.darkMarket(),
                 vending_machine.categoryId() == null ? null : vending_machine.categoryId().toString()
+        );
+    }
+
+    private static VendingMachineScreenData emptyScreenData(BlockPos vendingMachinePos) {
+        return new VendingMachineScreenData(
+                List.of(),
+                List.of(),
+                vendingMachinePos.asLong(),
+                false,
+                null
         );
     }
 

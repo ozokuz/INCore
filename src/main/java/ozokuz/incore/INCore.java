@@ -76,7 +76,6 @@ import ozokuz.incore.features.tasks.network.TaskNetworking;
 import com.simibubi.create.api.stress.BlockStressValues;
 import ozokuz.incore.features.vendingmachine.VendingMachineBootstrap;
 import ozokuz.incore.features.vendingmachine.VendingMachineOfferManager;
-import ozokuz.incore.features.vendingmachine.network.VendingMachineNetworking;
 import ozokuz.incore.integration.ldlib.ui.INCorePlayerUiRegistry;
 import ozokuz.incore.integration.ldlib.ui.RequestOpenIncoreUiPayload;
 import ozokuz.incore.integration.ldlib.ui.RequestBackIncoreUiPayload;
@@ -120,7 +119,6 @@ public class INCore {
         modEventBus.addListener(ArenaNetworking::registerPayloads);
         modEventBus.addListener(this::registerCapabilities);
         modEventBus.addListener(CardNetworking::registerPayloads);
-        modEventBus.addListener(VendingMachineNetworking::registerPayloads);
         modEventBus.addListener(PlayerStatusNetworking::registerPayloads);
         modEventBus.addListener(SurfaceOreNetworking::registerPayloads);
         modEventBus.addListener(INCore::registerLdLibUiPayloads);

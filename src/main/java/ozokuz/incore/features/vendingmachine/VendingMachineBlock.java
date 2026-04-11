@@ -1,5 +1,7 @@
 package ozokuz.incore.features.vendingmachine;
 
+import com.lowdragmc.lowdraglib2.gui.factory.BlockUIMenuType;
+import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
@@ -16,8 +18,9 @@ import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import ozokuz.incore.integration.ldlib.ui.block.vending.VendingMachineUiHolder;
 
-public class VendingMachineBlock extends BaseEntityBlock {
+public class VendingMachineBlock extends BaseEntityBlock implements BlockUIMenuType.BlockUI {
     public static final MapCodec<VendingMachineBlock> CODEC = simpleCodec(VendingMachineBlock::new);
 
     public VendingMachineBlock() {
@@ -49,8 +52,13 @@ public class VendingMachineBlock extends BaseEntityBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
         if (player instanceof ServerPlayer serverPlayer) {
-            VendingMachineService.openVendingMachineScreen(serverPlayer, pos);
+            BlockUIMenuType.openUI(serverPlayer, pos);
         }
         return InteractionResult.SUCCESS;
+    }
+
+    @Override
+    public ModularUI createUI(BlockUIMenuType.BlockUIHolder holder) {
+        return VendingMachineUiHolder.createUi(holder.player, holder.pos);
     }
 }
