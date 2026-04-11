@@ -28,6 +28,7 @@ final class INCoreUiRouteAccess {
 
     private static ResourceLocation requiredFeature(ResourceLocation routeId) {
         return switch (routeId.toString()) {
+            case "incore:ui/market" -> PlayerFeatureUnlockIds.MARKET_BASIC;
             case "incore:ui/shop" -> PlayerFeatureUnlockIds.SHOP_SCREEN;
             case "incore:ui/gacha", "incore:ui/gacha_info", "incore:ui/gacha_guaranteed_selection" -> PlayerFeatureUnlockIds.GACHA_BASIC;
             case "incore:ui/battle_pass" -> PlayerFeatureUnlockIds.BATTLEPASS_SCREEN;

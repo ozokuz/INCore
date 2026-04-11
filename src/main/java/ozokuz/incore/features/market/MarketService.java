@@ -1,5 +1,6 @@
 package ozokuz.incore.features.market;
 
+import com.google.gson.Gson;
 import dev.ithundxr.createnumismatics.content.backend.BankAccount;
 import ozokuz.incore.Config;
 import ozokuz.incore.features.battlepass.BattlePassTaskHooks;
@@ -16,6 +17,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
+import ozokuz.incore.integration.ldlib.ui.INCorePlayerUiNavigator;
+import ozokuz.incore.integration.ldlib.ui.INCoreUiIds;
+import ozokuz.incore.integration.ldlib.ui.INCoreUiRouteContext;
+import ozokuz.incore.integration.ldlib.ui.MarketUiRouteContext;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,6 +29,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class MarketService {
+    private static final Gson GSON = new Gson();
     private static final Map<UUID, ViewerSession> ACTIVE_VIEWERS = new ConcurrentHashMap<>();
 
     private MarketService() {
@@ -40,19 +46,15 @@ public final class MarketService {
     }
 
     public static void openReadOnlyScreen(ServerPlayer player, @Nullable ResourceLocation detailItemId) {
-        if (player.getServer() == null) {
-            return;
-        }
-        MarketNetworking.openMarketScreen(player, buildScreenData(player, player.getServer(), false, null, detailItemId));
+        INCorePlayerUiNavigator.openRoot(player, INCoreUiIds.MARKET_APP, new MarketUiRouteContext(null, detailItemId));
     }
 
     public static void openTerminalScreen(ServerPlayer player, AbstractMarketTerminalBlockEntity terminal) {
-        if (player.getServer() == null) {
-            return;
-        }
-        boolean canTrade = terminal.canTrade(player);
-        BlockPos pos = terminal.getBlockPos();
-        MarketNetworking.openMarketScreen(player, buildScreenData(player, player.getServer(), canTrade, pos, null));
+        INCorePlayerUiNavigator.openRoot(
+                player,
+                INCoreUiIds.MARKET_APP,
+                new MarketUiRouteContext(terminal.getBlockPos().asLong(), null)
+        );
     }
 
     public static void requestRefresh(ServerPlayer player, BlockPos terminalPos) {
@@ -66,7 +68,7 @@ public final class MarketService {
 
         AbstractMarketTerminalBlockEntity terminal = terminalAt(player, terminalPos);
         boolean canTrade = terminal != null && terminal.canTrade(player);
-        MarketNetworking.openMarketScreen(player, buildScreenData(player, player.getServer(), canTrade, terminal == null ? null : terminalPos, detailItemId));
+        MarketNetworking.syncMarketSnapshot(player, buildScreenData(player, player.getServer(), canTrade, terminal == null ? null : terminalPos, detailItemId));
     }
 
     public static void subscribeViewer(ServerPlayer player, @Nullable Long terminalPosLong, @Nullable ResourceLocation detailItemId) {
@@ -95,6 +97,19 @@ public final class MarketService {
         for (UUID viewerId : staleViewers) {
             ACTIVE_VIEWERS.remove(viewerId);
         }
+    }
+
+    public static String buildScreenJson(ServerPlayer player) {
+        RequestedView requestedView = requestedView(player);
+        MinecraftServer server = player.getServer();
+        if (server == null) {
+            return GSON.toJson(new ScreenData(false, null, List.of(), 0, false, false));
+        }
+
+        BlockPos terminalPos = requestedView.terminalPos() == null ? null : BlockPos.of(requestedView.terminalPos());
+        AbstractMarketTerminalBlockEntity terminal = terminalPos == null ? null : terminalAt(player, terminalPos);
+        boolean canTrade = terminal != null && terminal.canTrade(player);
+        return GSON.toJson(buildScreenData(player, server, canTrade, terminal == null ? null : terminalPos, requestedView.selectedItemId()));
     }
 
     public static boolean buyFromMarket(ServerPlayer player, BlockPos terminalPos, ResourceLocation itemId, int quantity) {
@@ -469,6 +484,17 @@ public final class MarketService {
         );
     }
 
+    private static RequestedView requestedView(ServerPlayer player) {
+        INCoreUiRouteContext context = INCorePlayerUiNavigator.current(player)
+                .filter(entry -> INCoreUiIds.MARKET_APP.equals(entry.routeId()))
+                .map(entry -> entry.context())
+                .orElse(INCoreUiRouteContext.Empty.INSTANCE);
+        if (context instanceof MarketUiRouteContext marketContext) {
+            return new RequestedView(marketContext.terminalPos(), marketContext.selectedItemId());
+        }
+        return new RequestedView(null, null);
+    }
+
     public static ScreenData buildScreenData(ServerPlayer player, MinecraftServer server, boolean canTrade, BlockPos terminalPos) {
         return buildScreenData(player, server, canTrade, terminalPos, null);
     }
@@ -592,6 +618,9 @@ public final class MarketService {
     }
 
     private record ViewerSession(@Nullable Long terminalPos, @Nullable ResourceLocation detailItemId) {
+    }
+
+    private record RequestedView(@Nullable Long terminalPos, @Nullable ResourceLocation selectedItemId) {
     }
 
     public record SaleQuote(

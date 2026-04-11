@@ -14,7 +14,6 @@ import net.neoforged.api.distmarker.OnlyIn;
 import ozokuz.incore.client.INCoreKeyMappings;
 import ozokuz.incore.client.features.research.ResearchTreeScreen;
 import ozokuz.incore.client.features.status.StatusScreenReturnTracker;
-import ozokuz.incore.features.market.network.MarketNetworking;
 import ozokuz.incore.features.numismatics.network.NumismaticsNetworking;
 import ozokuz.incore.features.playerlevel.PlayerFeatureUnlockIds;
 import ozokuz.incore.features.playerlevel.network.PlayerLevelClientCache;
@@ -83,10 +82,7 @@ public final class INCoreStatusUiClientActions {
             }
             case MARKET -> {
                 if (ensureFeatureUnlocked(PlayerFeatureUnlockIds.MARKET_BASIC)) {
-                    Screen parent = legacyReturnTarget();
-                    closePlayerStatusRouteIfOpen();
-                    prepareParent(parent);
-                    MarketNetworking.requestOpenMarketScreen();
+                    openPlayerRoute(INCoreUiIds.MARKET_APP);
                 }
             }
             case SHOP -> {

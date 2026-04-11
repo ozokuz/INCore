@@ -12,10 +12,6 @@ import ozokuz.incore.client.features.entropy.EntropyBarHudFeature;
 import ozokuz.incore.client.features.stamina.StaminaBarHudFeature;
 import ozokuz.incore.client.features.status.StatusScreenReturnTracker;
 import ozokuz.incore.client.features.cards.CardDeckStationScreen;
-import ozokuz.incore.client.features.market.MarketAutoTraderScreen;
-import ozokuz.incore.client.features.market.MarketTerminalCardScreen;
-import ozokuz.incore.client.features.market.MarketTerminalMeCardScreen;
-import ozokuz.incore.client.features.market.ShipmentTerminalScreen;
 import ozokuz.incore.client.features.research.CrudeResearchStationScreen;
 import ozokuz.incore.client.features.research.DataloggerScreen;
 import ozokuz.incore.client.features.machines.PowerInputScreen;
@@ -28,7 +24,6 @@ import ozokuz.incore.client.features.research.ResearchControllerScreen;
 import ozokuz.incore.client.features.research.ResearchDriveScreen;
 import ozokuz.incore.client.features.research.ResearchOrchestratorControllerScreen;
 import ozokuz.incore.client.features.research.ResearchSampleFabricatorScreen;
-import ozokuz.incore.features.market.network.MarketNetworking;
 import ozokuz.incore.features.numismatics.network.NumismaticsNetworking;
 import ozokuz.incore.features.playerlevel.PlayerFeatureUnlockIds;
 import ozokuz.incore.features.playerlevel.network.PlayerLevelClientCache;
@@ -92,10 +87,6 @@ public class INCoreClient {
 
     private void onRegisterScreens(RegisterMenuScreensEvent event) {
         event.register(Registration.DECK_STATION_MENU.get(), CardDeckStationScreen::new);
-        event.register(Registration.MARKET_TERMINAL_CARD_MENU.get(), MarketTerminalCardScreen::new);
-        event.register(Registration.MARKET_TERMINAL_ME_CARD_MENU.get(), MarketTerminalMeCardScreen::new);
-        event.register(Registration.SHIPMENT_TERMINAL_MENU.get(), ShipmentTerminalScreen::new);
-        event.register(Registration.MARKET_AUTOTRADER_MENU.get(), MarketAutoTraderScreen::new);
         event.register(Registration.DUNGEON_CRYSTAL_MODIFICATION_STATION_MENU.get(), DungeonCrystalModificationStationScreen::new);
         event.register(Registration.ME_CRYSTAL_AUTOMATION_TERMINAL_MENU.get(), MeCrystalAutomationTerminalScreen::new);
         event.register(Registration.CRUDE_RESEARCH_STATION_MENU.get(), CrudeResearchStationScreen::new);
@@ -191,8 +182,9 @@ public class INCoreClient {
         }
 
         while (INCoreKeyMappings.OPEN_MARKET.consumeClick()) {
-            if (ensureFeatureUnlocked(minecraft, PlayerFeatureUnlockIds.MARKET_BASIC)) {
-                MarketNetworking.requestOpenMarketScreen();
+            if ((minecraft.screen == null || isPlayerStatusRouteUiOpen(minecraft))
+                    && ensureFeatureUnlocked(minecraft, PlayerFeatureUnlockIds.MARKET_BASIC)) {
+                PacketDistributor.sendToServer(new RequestOpenIncoreUiPayload(INCoreUiIds.MARKET_APP));
             }
         }
     }

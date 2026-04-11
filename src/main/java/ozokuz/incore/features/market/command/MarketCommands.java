@@ -9,7 +9,6 @@ import ozokuz.incore.features.market.MarketItemDefinition;
 import ozokuz.incore.features.market.MarketItemManager;
 import ozokuz.incore.features.market.MarketPricingService;
 import ozokuz.incore.features.market.MarketService;
-import ozokuz.incore.features.market.network.MarketNetworking;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
@@ -105,7 +104,7 @@ public final class MarketCommands {
         }
         int synced = 0;
         for (ServerPlayer target : targets) {
-            MarketNetworking.openMarketScreen(target, MarketService.buildScreenData(target, target.getServer(), false, null));
+            MarketService.openReadOnlyScreen(target);
             synced++;
         }
 

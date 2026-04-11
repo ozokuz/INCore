@@ -53,18 +53,14 @@ import ozokuz.incore.features.machines.multiblock.OutputPortMenu;
 import ozokuz.incore.features.machines.multiblock.PowerInputMenu;
 import ozokuz.incore.features.market.content.MarketAutoTraderBlock;
 import ozokuz.incore.features.market.content.MarketAutoTraderBlockEntity;
-import ozokuz.incore.features.market.content.MarketAutoTraderMenu;
 import ozokuz.incore.features.market.content.MarketAutoTraderMk2Block;
 import ozokuz.incore.features.market.content.MarketAutoTraderMk2BlockEntity;
 import ozokuz.incore.features.market.content.MarketTerminalBlock;
 import ozokuz.incore.features.market.content.MarketTerminalBlockEntity;
-import ozokuz.incore.features.market.content.MarketTerminalCardMenu;
 import ozokuz.incore.features.market.content.MarketTerminalMeBlock;
 import ozokuz.incore.features.market.content.MarketTerminalMeBlockEntity;
-import ozokuz.incore.features.market.content.MarketTerminalMeCardMenu;
 import ozokuz.incore.features.market.content.ShipmentTerminalBlock;
 import ozokuz.incore.features.market.content.ShipmentTerminalBlockEntity;
-import ozokuz.incore.features.market.content.ShipmentTerminalMenu;
 import ozokuz.incore.features.market.content.ShipmentTerminalMk2Block;
 import ozokuz.incore.features.market.content.ShipmentTerminalMk2BlockEntity;
 import ozokuz.incore.features.research.discovery.AbstractDiscoveryGrantItem;
@@ -230,41 +226,17 @@ public class Registration {
             "market_terminal",
             () -> BlockEntityType.Builder.of(MarketTerminalBlockEntity::new, MARKET_TERMINAL_BLOCK.get()).build(null)
     );
-    public static final Supplier<MenuType<MarketTerminalCardMenu>> MARKET_TERMINAL_CARD_MENU = MENU_TYPES.register(
-            "market_terminal_card",
-            () -> IMenuTypeExtension.create((id, inv, data) -> new MarketTerminalCardMenu(
-                    id,
-                    inv,
-                    (MarketTerminalBlockEntity) inv.player.level().getBlockEntity(data.readBlockPos())
-            ))
-    );
     public static final DeferredItem<BlockItem> MARKET_TERMINAL_BLOCK_ITEM = ITEMS.registerSimpleBlockItem("market_terminal", MARKET_TERMINAL_BLOCK);
     public static final DeferredBlock<Block> MARKET_TERMINAL_ME_BLOCK = BLOCKS.register("market_terminal_me", () -> new MarketTerminalMeBlock());
     public static final Supplier<BlockEntityType<MarketTerminalMeBlockEntity>> MARKET_TERMINAL_ME_BE = BLOCK_ENTITY_TYPES.register(
             "market_terminal_me",
             () -> BlockEntityType.Builder.of(MarketTerminalMeBlockEntity::new, MARKET_TERMINAL_ME_BLOCK.get()).build(null)
     );
-    public static final Supplier<MenuType<MarketTerminalMeCardMenu>> MARKET_TERMINAL_ME_CARD_MENU = MENU_TYPES.register(
-            "market_terminal_me_card",
-            () -> IMenuTypeExtension.create((id, inv, data) -> new MarketTerminalMeCardMenu(
-                    id,
-                    inv,
-                    (MarketTerminalMeBlockEntity) inv.player.level().getBlockEntity(data.readBlockPos())
-            ))
-    );
     public static final DeferredItem<BlockItem> MARKET_TERMINAL_ME_BLOCK_ITEM = ITEMS.registerSimpleBlockItem("market_terminal_me", MARKET_TERMINAL_ME_BLOCK);
     public static final DeferredBlock<Block> SHIPMENT_TERMINAL_BLOCK = BLOCKS.register("shipment_terminal", () -> new ShipmentTerminalBlock());
     public static final Supplier<BlockEntityType<ShipmentTerminalBlockEntity>> SHIPMENT_TERMINAL_BE = BLOCK_ENTITY_TYPES.register(
             "shipment_terminal",
             () -> BlockEntityType.Builder.of(ShipmentTerminalBlockEntity::new, SHIPMENT_TERMINAL_BLOCK.get()).build(null)
-    );
-    public static final Supplier<MenuType<ShipmentTerminalMenu>> SHIPMENT_TERMINAL_MENU = MENU_TYPES.register(
-            "shipment_terminal",
-            () -> IMenuTypeExtension.create((id, inv, data) -> new ShipmentTerminalMenu(
-                    id,
-                    inv,
-                    (ShipmentTerminalBlockEntity) inv.player.level().getBlockEntity(data.readBlockPos())
-            ))
     );
     public static final DeferredItem<BlockItem> SHIPMENT_TERMINAL_BLOCK_ITEM = ITEMS.registerSimpleBlockItem("shipment_terminal", SHIPMENT_TERMINAL_BLOCK);
     public static final DeferredBlock<Block> SHIPMENT_TERMINAL_MK2_BLOCK = BLOCKS.register("shipment_terminal_mk2", () -> new ShipmentTerminalMk2Block());
@@ -277,14 +249,6 @@ public class Registration {
     public static final Supplier<BlockEntityType<MarketAutoTraderBlockEntity>> MARKET_AUTOTRADER_BE = BLOCK_ENTITY_TYPES.register(
             "market_autotrader",
             () -> BlockEntityType.Builder.of(MarketAutoTraderBlockEntity::new, MARKET_AUTOTRADER_BLOCK.get()).build(null)
-    );
-    public static final Supplier<MenuType<MarketAutoTraderMenu>> MARKET_AUTOTRADER_MENU = MENU_TYPES.register(
-            "market_autotrader",
-            () -> IMenuTypeExtension.create((id, inv, data) -> new MarketAutoTraderMenu(
-                    id,
-                    inv,
-                    (MarketAutoTraderBlockEntity) inv.player.level().getBlockEntity(data.readBlockPos())
-            ))
     );
     public static final DeferredItem<BlockItem> MARKET_AUTOTRADER_BLOCK_ITEM = ITEMS.registerSimpleBlockItem("market_autotrader", MARKET_AUTOTRADER_BLOCK);
     public static final DeferredBlock<Block> MARKET_AUTOTRADER_MK2_BLOCK = BLOCKS.register("market_autotrader_mk2", () -> new MarketAutoTraderMk2Block());

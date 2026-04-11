@@ -1,9 +1,12 @@
 package ozokuz.incore.features.market.content;
 
+import com.lowdragmc.lowdraglib2.gui.factory.BlockUIMenuType;
+import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.mojang.serialization.MapCodec;
 import ozokuz.incore.features.market.MarketService;
 import ozokuz.incore.features.playerlevel.PlayerFeatureUnlockIds;
 import ozokuz.incore.features.playerlevel.PlayerFeatureUnlockService;
+import ozokuz.incore.integration.ldlib.ui.block.MarketBlockUiFactory;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -23,7 +26,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-public class MarketTerminalBlock extends BaseEntityBlock {
+
+public class MarketTerminalBlock extends BaseEntityBlock implements BlockUIMenuType.BlockUI {
     public static final MapCodec<MarketTerminalBlock> CODEC = simpleCodec(MarketTerminalBlock::new);
 
     public MarketTerminalBlock() {
@@ -83,7 +87,7 @@ public class MarketTerminalBlock extends BaseEntityBlock {
                 return InteractionResult.FAIL;
             }
             if (player.isShiftKeyDown()) {
-                serverPlayer.openMenu(terminal, pos);
+                BlockUIMenuType.openUI(serverPlayer, pos);
                 return InteractionResult.CONSUME;
             }
             MarketService.openTerminalScreen(serverPlayer, terminal);
@@ -124,7 +128,7 @@ public class MarketTerminalBlock extends BaseEntityBlock {
         }
 
         if (player.isShiftKeyDown()) {
-            serverPlayer.openMenu(terminal, pos);
+            BlockUIMenuType.openUI(serverPlayer, pos);
             return ItemInteractionResult.SUCCESS;
         }
 
@@ -147,5 +151,10 @@ public class MarketTerminalBlock extends BaseEntityBlock {
             }
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
+    public ModularUI createUI(BlockUIMenuType.BlockUIHolder holder) {
+        return MarketBlockUiFactory.createTerminalCardUi(holder, false);
     }
 }

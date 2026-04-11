@@ -1,11 +1,14 @@
 package ozokuz.incore.features.market.content;
 
+import com.lowdragmc.lowdraglib2.gui.factory.BlockUIMenuType;
+import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.mojang.serialization.MapCodec;
 import com.simibubi.create.content.kinetics.base.HorizontalKineticBlock;
 import com.simibubi.create.content.equipment.wrench.WrenchItem;
 import ozokuz.incore.Registration;
 import ozokuz.incore.features.playerlevel.PlayerFeatureUnlockIds;
 import ozokuz.incore.features.playerlevel.PlayerFeatureUnlockService;
+import ozokuz.incore.integration.ldlib.ui.block.MarketBlockUiFactory;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -29,7 +32,7 @@ import net.minecraft.world.level.material.MapColor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-public class MarketAutoTraderBlock extends HorizontalKineticBlock implements EntityBlock {
+public class MarketAutoTraderBlock extends HorizontalKineticBlock implements EntityBlock, BlockUIMenuType.BlockUI {
     public static final MapCodec<MarketAutoTraderBlock> CODEC = simpleCodec(MarketAutoTraderBlock::new);
 
     public MarketAutoTraderBlock() {
@@ -108,7 +111,7 @@ public class MarketAutoTraderBlock extends HorizontalKineticBlock implements Ent
                 player.sendSystemMessage(Component.translatable("incore.market.not_allowed"));
                 return InteractionResult.FAIL;
             }
-            serverPlayer.openMenu(autoTrader, pos);
+            BlockUIMenuType.openUI(serverPlayer, pos);
         }
         return InteractionResult.CONSUME;
     }
@@ -145,12 +148,17 @@ public class MarketAutoTraderBlock extends HorizontalKineticBlock implements Ent
                 player.sendSystemMessage(Component.translatable("incore.market.not_allowed"));
                 return ItemInteractionResult.FAIL;
             }
-            serverPlayer.openMenu(autoTrader, pos);
+            BlockUIMenuType.openUI(serverPlayer, pos);
         }
         return ItemInteractionResult.CONSUME;
     }
 
     protected net.minecraft.resources.ResourceLocation requiredUnlock() {
         return PlayerFeatureUnlockIds.MARKET_AUTOTRADER;
+    }
+
+    @Override
+    public ModularUI createUI(BlockUIMenuType.BlockUIHolder holder) {
+        return MarketBlockUiFactory.createAutoTraderUi(holder);
     }
 }

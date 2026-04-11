@@ -98,7 +98,6 @@ public class ShipmentTerminalMk2BlockEntity extends ShipmentTerminalBlockEntity 
         }
     }
 
-    @Override
     public @NotNull Component getDisplayName() {
         return Component.translatable("block.incore.shipment_terminal_mk2");
     }

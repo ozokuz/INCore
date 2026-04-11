@@ -98,7 +98,6 @@ public class MarketAutoTraderMk2BlockEntity extends MarketAutoTraderBlockEntity 
         }
     }
 
-    @Override
     public @NotNull Component getDisplayName() {
         return Component.translatable("block.incore.market_autotrader_mk2");
     }

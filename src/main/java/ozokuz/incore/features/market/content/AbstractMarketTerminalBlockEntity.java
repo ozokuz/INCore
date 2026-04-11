@@ -10,10 +10,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
-import net.minecraft.world.MenuProvider;
-import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -23,7 +20,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
 
-public abstract class AbstractMarketTerminalBlockEntity extends BlockEntity implements Container, MenuProvider {
+public abstract class AbstractMarketTerminalBlockEntity extends BlockEntity implements Container {
     public static final int CARD_SLOT = 0;
     public static final int SLOT_COUNT = 1;
 
@@ -90,7 +87,6 @@ public abstract class AbstractMarketTerminalBlockEntity extends BlockEntity impl
         }
     }
 
-    @Override
     public @NotNull Component getDisplayName() {
         return Component.translatable("screen.incore.market.card.title");
     }
@@ -172,7 +168,4 @@ public abstract class AbstractMarketTerminalBlockEntity extends BlockEntity impl
         items.set(CARD_SLOT, ItemStack.EMPTY);
         setChanged();
     }
-
-    @Override
-    public abstract @Nullable AbstractContainerMenu createMenu(int containerId, @NotNull Inventory playerInventory, @NotNull Player player);
 }

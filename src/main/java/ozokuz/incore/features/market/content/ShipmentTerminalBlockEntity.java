@@ -18,13 +18,9 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.Container;
-import net.minecraft.world.MenuProvider;
-import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -36,7 +32,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 import java.util.UUID;
 
-public class ShipmentTerminalBlockEntity extends KineticBlockEntity implements Container, MenuProvider {
+public class ShipmentTerminalBlockEntity extends KineticBlockEntity implements Container {
     public static final int INPUT_SLOT_COUNT = 18;
     public static final int CARD_SLOT = INPUT_SLOT_COUNT;
     public static final int SLOT_COUNT = CARD_SLOT + 1;
@@ -358,16 +354,6 @@ public class ShipmentTerminalBlockEntity extends KineticBlockEntity implements C
         progress = Math.max(0, tag.getInt("progress"));
         status = tag.getInt("status");
         owner = tag.hasUUID("owner") ? tag.getUUID("owner") : null;
-    }
-
-    @Override
-    public @NotNull Component getDisplayName() {
-        return Component.translatable("block.incore.shipment_terminal");
-    }
-
-    @Override
-    public @Nullable AbstractContainerMenu createMenu(int containerId, @NotNull Inventory playerInventory, @NotNull Player player) {
-        return new ShipmentTerminalMenu(containerId, playerInventory, this);
     }
 
     @Override

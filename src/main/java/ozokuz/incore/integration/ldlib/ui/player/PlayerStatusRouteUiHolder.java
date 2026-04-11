@@ -10,6 +10,7 @@ import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import ozokuz.incore.features.market.MarketService;
 import ozokuz.incore.features.shop.ShopService;
 import ozokuz.incore.integration.ldlib.ui.INCoreLdLibUiScaffold;
 import ozokuz.incore.integration.ldlib.ui.INCorePlayerUiNavigator;
@@ -24,6 +25,7 @@ public final class PlayerStatusRouteUiHolder implements PlayerUIMenuType.PlayerU
             INCoreUiIds.BATTLE_PASS,
             INCoreUiIds.PARTY_MANAGEMENT,
             INCoreUiIds.COMBAT_CATALOG,
+            INCoreUiIds.MARKET_APP,
             INCoreUiIds.SHOP_APP,
             INCoreUiIds.GACHA_APP,
             INCoreUiIds.GACHA_INFO,
@@ -31,6 +33,7 @@ public final class PlayerStatusRouteUiHolder implements PlayerUIMenuType.PlayerU
     );
     private volatile ResourceLocation currentRouteId = INCoreUiIds.PLAYER_STATUS;
     private final Map<ResourceLocation, PlayerStatusRouteEscapeHandler> escapeHandlers = new HashMap<>();
+    private final MarketAppUiElement marketView = new MarketAppUiElement();
     private final ShopAppUiElement shopView = new ShopAppUiElement();
 
     @Override
@@ -48,6 +51,7 @@ public final class PlayerStatusRouteUiHolder implements PlayerUIMenuType.PlayerU
                 routeView(player, INCoreUiIds.BATTLE_PASS, BattlePassUiHolder.createView(player)),
                 routeView(player, INCoreUiIds.PARTY_MANAGEMENT, PartyManagementUiHolder.createView(player)),
                 routeView(player, INCoreUiIds.COMBAT_CATALOG, CombatCatalogUiHolder.createView(player)),
+                routeView(player, INCoreUiIds.MARKET_APP, bindMarketView(player)),
                 routeView(player, INCoreUiIds.SHOP_APP, bindShopView(player)),
                 routeView(player, INCoreUiIds.GACHA_APP, GachaAppUiHolder.createView(player)),
                 routeView(player, INCoreUiIds.GACHA_INFO, GachaInfoUiHolder.createView(player)),
@@ -74,6 +78,14 @@ public final class PlayerStatusRouteUiHolder implements PlayerUIMenuType.PlayerU
         currentRouteId = routeId == null ? INCoreUiIds.PLAYER_STATUS : routeId;
     }
 
+    public MarketAppUiElement marketView() {
+        return marketView;
+    }
+
+    public void applyMarketSnapshot(String json) {
+        marketView.applySnapshot(json);
+    }
+
     private UIElement routeView(Player player, ResourceLocation routeId, UIElement view) {
         if (view instanceof PlayerStatusRouteEscapeHandler escapeHandler) {
             escapeHandlers.put(routeId, escapeHandler);
@@ -81,6 +93,19 @@ public final class PlayerStatusRouteUiHolder implements PlayerUIMenuType.PlayerU
         PlayerStatusRouteVisibilityElement wrapper = new PlayerStatusRouteVisibilityElement(this, routeId, view);
         wrapper.bind(DataBindingBuilder.stringS2C(() -> currentRouteKey(player)).build());
         return wrapper;
+    }
+
+    private MarketAppUiElement bindMarketView(Player player) {
+        marketView.bind(DataBindingBuilder.stringS2C(() -> {
+            if (!(player instanceof ServerPlayer serverPlayer)) {
+                return "";
+            }
+            ResourceLocation current = INCorePlayerUiNavigator.current(player)
+                    .map(entry -> entry.routeId())
+                    .orElse(INCoreUiIds.PLAYER_STATUS);
+            return INCoreUiIds.MARKET_APP.equals(current) ? MarketService.buildScreenJson(serverPlayer) : "";
+        }).build());
+        return marketView;
     }
 
     private ShopAppUiElement bindShopView(Player player) {

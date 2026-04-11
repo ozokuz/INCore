@@ -18,23 +18,10 @@ public final class MarketNetworking {
 
     public static void registerPayloads(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar("1");
-        registrar.playToClient(OpenMarketScreenPayload.TYPE, OpenMarketScreenPayload.STREAM_CODEC, OpenMarketScreenPayload::handle);
         registrar.playToClient(MarketSnapshotSyncPayload.TYPE, MarketSnapshotSyncPayload.STREAM_CODEC, MarketSnapshotSyncPayload::handle);
-        registrar.playToServer(RequestOpenMarketScreenPayload.TYPE, RequestOpenMarketScreenPayload.STREAM_CODEC, RequestOpenMarketScreenPayload::handle);
         registrar.playToServer(MarketActionPayload.TYPE, MarketActionPayload.STREAM_CODEC, MarketActionPayload::handle);
         registrar.playToServer(MarketAutoTraderConfigPayload.TYPE, MarketAutoTraderConfigPayload.STREAM_CODEC, MarketAutoTraderConfigPayload::handle);
         registrar.playToServer(MarketViewSubscriptionPayload.TYPE, MarketViewSubscriptionPayload.STREAM_CODEC, MarketViewSubscriptionPayload::handle);
-    }
-
-    public static void requestOpenMarketScreen() {
-        requestOpenMarketScreen(null);
-    }
-
-    public static void requestOpenMarketScreen(@Nullable ResourceLocation detailItemId) {
-        PacketDistributor.sendToServer(new RequestOpenMarketScreenPayload(
-                true,
-                detailItemId == null ? "" : detailItemId.toString()
-        ));
     }
 
     public static void sendRefresh(long terminalPos) {
@@ -77,10 +64,6 @@ public final class MarketNetworking {
         ));
     }
 
-    public static void openMarketScreen(ServerPlayer player, MarketService.ScreenData data) {
-        PacketDistributor.sendToPlayer(player, new OpenMarketScreenPayload(GSON.toJson(data)));
-    }
-
     public static void syncMarketSnapshot(ServerPlayer player, MarketService.ScreenData data) {
         PacketDistributor.sendToPlayer(player, new MarketSnapshotSyncPayload(GSON.toJson(data)));
     }
@@ -92,14 +75,6 @@ public final class MarketNetworking {
                 terminalPos == null ? 0L : terminalPos,
                 detailItemId == null ? "" : detailItemId.toString()
         ));
-    }
-
-    static void openReadOnlyScreenFor(ServerPlayer player) {
-        openReadOnlyScreenFor(player, null);
-    }
-
-    static void openReadOnlyScreenFor(ServerPlayer player, @Nullable ResourceLocation detailItemId) {
-        MarketService.openReadOnlyScreen(player, detailItemId);
     }
 
     static void handleAction(ServerPlayer player, MarketActionPayload payload) {
