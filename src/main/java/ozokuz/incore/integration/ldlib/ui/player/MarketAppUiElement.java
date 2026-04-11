@@ -252,7 +252,7 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
     private UIElement footerArea() {
         UIElement footer = new UIElement().layout(layout -> {
             layout.widthPercent(100);
-            layout.height(20);
+            layout.height(24);
             layout.flexDirection(FlexDirection.ROW);
             layout.alignItems(AlignItems.CENTER);
         });
@@ -283,6 +283,8 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
             layout.widthPercent(100);
             layout.flex(1);
             layout.minHeight(0);
+            layout.justifyContent(AlignContent.START);
+            layout.alignItems(AlignItems.START);
             layout.paddingAll(10);
         }).addChild(itemGridScroller());
     }
@@ -308,10 +310,10 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
 
         view.addChildren(
                 summaryPanel(selected),
-                chartPanel(Component.translatable("screen.incore.market.chart.intraday"), selected.candles(), 24, 124),
+                chartPanel(Component.translatable("screen.incore.market.chart.intraday"), selected.candles(), 24, 108),
                 chartPanel(Component.translatable("screen.incore.market.chart.month"), selected.candles(), 24 * 30, 0).layout(layout -> {
                     layout.flex(1);
-                    layout.minHeight(150);
+                    layout.minHeight(96);
                 })
         );
         return view;
@@ -321,7 +323,7 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
         UIElement panel = panel(SECTION_PANEL);
         panel.layout(layout -> {
             layout.widthPercent(100);
-            layout.height(80);
+            layout.height(92);
             layout.flexDirection(FlexDirection.ROW);
             layout.alignItems(AlignItems.START);
             layout.paddingAll(10);
@@ -342,11 +344,12 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
         );
 
         UIElement delta = new UIElement().layout(layout -> {
-            layout.width(200);
+            layout.width(136);
             layout.flexDirection(FlexDirection.COLUMN);
-            layout.alignItems(AlignItems.END);
+            layout.alignItems(AlignItems.START);
+            layout.justifyContent(AlignContent.START);
         });
-        delta.addChild(textLine(dayChangeLabel(selected), dayChangeColor(selected.dayChangePercent())));
+        delta.addChild(inlineText(dayChangeLabel(selected), dayChangeColor(selected.dayChangePercent())));
 
         panel.addChildren(iconBox(selected.itemId(), 16), meta, delta);
         return panel;
@@ -530,6 +533,8 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
             UIElement row = new UIElement().layout(layout -> {
                 layout.widthPercent(100);
                 layout.flexDirection(FlexDirection.ROW);
+                layout.justifyContent(AlignContent.START);
+                layout.alignItems(AlignItems.START);
                 layout.gapAll(TILE_GAP);
             });
             for (int column = 0; column < LIST_COLUMNS; column++) {
@@ -546,13 +551,14 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
 
     private Button itemTile(MarketService.ItemView item) {
         boolean selected = item.itemId().equals(selectedItemId);
-        Button tile = new Button().setText(Component.empty());
+        Button tile = new Button().noText();
         tile.layout(layout -> {
             layout.width(TILE_WIDTH);
             layout.height(TILE_HEIGHT);
             layout.paddingAll(6);
             layout.flexDirection(FlexDirection.ROW);
             layout.alignItems(AlignItems.START);
+            layout.justifyContent(AlignContent.START);
             layout.gapAll(8);
         });
         tile.buttonStyle(style -> style
@@ -573,6 +579,8 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
             layout.flex(1);
             layout.minWidth(0);
             layout.flexDirection(FlexDirection.COLUMN);
+            layout.alignItems(AlignItems.START);
+            layout.justifyContent(AlignContent.START);
             layout.gapAll(1);
         });
         text.addChildren(
@@ -598,7 +606,7 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
         });
         panel.addChildren(
                 iconTextureBox(spurStack(), 12),
-                textLine(Component.literal(Integer.toString(data.balanceSpur())), UIScreenTheme.MarketShop.TEXT_POSITIVE).layout(layout -> layout.widthAuto())
+                inlineText(Component.literal(Integer.toString(data.balanceSpur())), UIScreenTheme.MarketShop.TEXT_POSITIVE)
         );
         return panel;
     }
@@ -656,6 +664,19 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
         return label;
     }
 
+    private static Label inlineText(Component text, int color) {
+        Label label = new Label();
+        label.setText(text);
+        label.textStyle(style -> style
+                .adaptiveHeight(true)
+                .adaptiveWidth(true)
+                .textWrap(TextWrap.HIDE)
+                .textAlignHorizontal(Horizontal.LEFT)
+                .textColor(color)
+        );
+        return label;
+    }
+
     private static UIElement labeledSpurLine(Component label, int amount, int color) {
         UIElement row = new UIElement().layout(layout -> {
             layout.widthPercent(100);
@@ -664,23 +685,22 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
             layout.gapAll(4);
         });
         row.addChildren(
-                textLine(label, color).layout(layout -> layout.widthAuto()),
+                inlineText(label, color),
                 iconTextureBox(spurStack(), 12),
-                textLine(Component.literal(Integer.toString(amount)), color).layout(layout -> layout.widthAuto())
+                inlineText(Component.literal(Integer.toString(amount)), color)
         );
         return row;
     }
 
     private static UIElement spurValueLine(int amount, int color) {
         UIElement row = new UIElement().layout(layout -> {
-            layout.widthPercent(100);
             layout.flexDirection(FlexDirection.ROW);
             layout.alignItems(AlignItems.CENTER);
             layout.gapAll(4);
         });
         row.addChildren(
                 iconTextureBox(spurStack(), 12),
-                textLine(Component.literal(Integer.toString(amount)), color).layout(layout -> layout.widthAuto())
+                inlineText(Component.literal(Integer.toString(amount)), color)
         );
         return row;
     }
@@ -910,6 +930,8 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
         scrollerView.viewContainer.layout(layout -> {
             layout.widthPercent(100);
             layout.flexDirection(FlexDirection.COLUMN);
+            layout.justifyContent(AlignContent.START);
+            layout.alignItems(AlignItems.START);
             layout.gapAll(TILE_GAP);
         });
         scrollerView.verticalContainer.layout(layout -> layout.gapColumn(6));

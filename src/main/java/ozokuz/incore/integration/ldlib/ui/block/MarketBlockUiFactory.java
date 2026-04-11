@@ -40,6 +40,7 @@ public final class MarketBlockUiFactory {
     private static final IGuiTexture WINDOW_TEXTURE = panelTexture(UIScreenTheme.Machine.SECTION_FILL, UIScreenTheme.Machine.SECTION_BORDER);
     private static final IGuiTexture HEADER_TEXTURE = panelTexture(UIScreenTheme.Machine.HEADER_FILL, UIScreenTheme.Machine.HEADER_BORDER);
     private static final IGuiTexture SECTION_TEXTURE = panelTexture(UIScreenTheme.Machine.SECTION_FILL, UIScreenTheme.Machine.SECTION_BORDER);
+    private static final IGuiTexture SLOT_TEXTURE = panelTexture(0xFF1E232B, 0xFF515A6B);
 
     private MarketBlockUiFactory() {
     }
@@ -276,8 +277,15 @@ public final class MarketBlockUiFactory {
         UIElement title = lineLabel(Component.translatable("container.inventory"), themeSecondary());
         title.layout(layout -> layout.widthPercent(100));
         InventorySlots slots = new InventorySlots();
-        slots.apply(slot -> slot.slotStyle(style -> style.isPlayerSlot(true).quickMovePriority(-10)));
-        section.addChildren(title, slots);
+        slots.apply(slot -> styleSlot(slot, -10, true));
+        UIElement centered = new UIElement().layout(layout -> {
+            layout.widthPercent(100);
+            layout.flexDirection(FlexDirection.COLUMN);
+            layout.alignItems(AlignItems.CENTER);
+            layout.gapAll(0);
+        });
+        centered.addChild(slots);
+        section.addChildren(title, centered);
         return section;
     }
 
@@ -310,6 +318,7 @@ public final class MarketBlockUiFactory {
 
     private static ItemSlot targetPicker(BlockUIMenuType.BlockUIHolder holder, MarketAutoTraderBlockEntity autoTrader) {
         ItemSlot slot = new ItemSlot().xeiPhantom();
+        styleSlot(slot, 0, false);
         slot.slotStyle(style -> style.acceptQuickMove(false));
         slot.bind(DataBindingBuilder.itemStackS2C(() -> targetStack(autoTrader)).build());
         slot.registerValueListener(stack -> {
@@ -331,7 +340,7 @@ public final class MarketBlockUiFactory {
                 return terminal.canPlaceItem(AbstractMarketTerminalBlockEntity.CARD_SLOT, stack);
             }
         });
-        slot.slotStyle(style -> style.quickMovePriority(20));
+        styleSlot(slot, 20, false);
         return slot;
     }
 
@@ -342,7 +351,7 @@ public final class MarketBlockUiFactory {
                 return autoTrader.canPlaceItem(MarketAutoTraderBlockEntity.CARD_SLOT, stack);
             }
         });
-        slot.slotStyle(style -> style.quickMovePriority(20));
+        styleSlot(slot, 20, false);
         return slot;
     }
 
@@ -353,7 +362,7 @@ public final class MarketBlockUiFactory {
                 return terminal.canPlaceItem(ShipmentTerminalBlockEntity.CARD_SLOT, stack);
             }
         });
-        slot.slotStyle(style -> style.quickMovePriority(20));
+        styleSlot(slot, 20, false);
         return slot;
     }
 
@@ -380,7 +389,7 @@ public final class MarketBlockUiFactory {
                         return !outputOnly && container.canPlaceItem(actualIndex, stack);
                     }
                 });
-                slot.slotStyle(style -> style.quickMovePriority(outputOnly ? 10 : 15));
+                styleSlot(slot, outputOnly ? 10 : 15, false);
                 row.addChild(slot);
             }
             grid.addChild(row);
@@ -486,6 +495,14 @@ public final class MarketBlockUiFactory {
                         StylesheetManager.INSTANCE.getStylesheetSafe(INCoreLdLibStyles.BASE)
                 ),
                 holder.player
+        );
+    }
+
+    private static void styleSlot(ItemSlot slot, int quickMovePriority, boolean playerSlot) {
+        slot.getStyle().backgroundTexture(SLOT_TEXTURE);
+        slot.slotStyle(style -> style
+                .isPlayerSlot(playerSlot)
+                .quickMovePriority(quickMovePriority)
         );
     }
 
