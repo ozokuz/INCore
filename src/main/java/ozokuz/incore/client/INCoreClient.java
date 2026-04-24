@@ -16,7 +16,6 @@ import ozokuz.incore.client.features.market.MarketAutoTraderScreen;
 import ozokuz.incore.client.features.market.MarketTerminalCardScreen;
 import ozokuz.incore.client.features.market.MarketTerminalMeCardScreen;
 import ozokuz.incore.client.features.market.ShipmentTerminalScreen;
-import ozokuz.incore.client.features.research.CrudeResearchStationScreen;
 import ozokuz.incore.client.features.research.DataloggerScreen;
 import ozokuz.incore.client.features.machines.PowerInputScreen;
 import ozokuz.incore.client.features.machines.AugmenterScreen;
@@ -24,18 +23,11 @@ import ozokuz.incore.client.features.research.LogicHousingScreen;
 import ozokuz.incore.client.features.research.MaterialStorageScreen;
 import ozokuz.incore.client.features.research.OrchestrationDriveScreen;
 import ozokuz.incore.client.features.machines.OutputPortScreen;
-import ozokuz.incore.client.features.research.ResearchControllerScreen;
-import ozokuz.incore.client.features.research.ResearchDriveScreen;
-import ozokuz.incore.client.features.research.ResearchOrchestratorControllerScreen;
-import ozokuz.incore.client.features.research.ResearchSampleFabricatorScreen;
 import ozokuz.incore.features.market.network.MarketNetworking;
 import ozokuz.incore.features.numismatics.network.NumismaticsNetworking;
 import ozokuz.incore.features.playerlevel.PlayerFeatureUnlockIds;
 import ozokuz.incore.features.playerlevel.network.PlayerLevelClientCache;
-import ozokuz.incore.client.features.research.ResearchTreeScreen;
 import ozokuz.incore.client.features.research.TranslatorScreen;
-import ozokuz.incore.client.features.research.WirelessLinkScreen;
-import ozokuz.incore.features.research.network.ResearchNetworking;
 import ozokuz.incore.integration.ldlib.ui.INCoreUiIds;
 import ozokuz.incore.integration.ldlib.ui.RequestOpenIncoreUiPayload;
 import net.minecraft.client.Minecraft;
@@ -98,20 +90,14 @@ public class INCoreClient {
         event.register(Registration.MARKET_AUTOTRADER_MENU.get(), MarketAutoTraderScreen::new);
         event.register(Registration.DUNGEON_CRYSTAL_MODIFICATION_STATION_MENU.get(), DungeonCrystalModificationStationScreen::new);
         event.register(Registration.ME_CRYSTAL_AUTOMATION_TERMINAL_MENU.get(), MeCrystalAutomationTerminalScreen::new);
-        event.register(Registration.CRUDE_RESEARCH_STATION_MENU.get(), CrudeResearchStationScreen::new);
         event.register(Registration.LOGIC_HOUSING_MENU.get(), LogicHousingScreen::new);
-        event.register(Registration.RESEARCH_DRIVE_MENU.get(), ResearchDriveScreen::new);
         event.register(Registration.ORCHESTRATION_DRIVE_MENU.get(), OrchestrationDriveScreen::new);
         event.register(Registration.MATERIAL_STORAGE_MENU.get(), MaterialStorageScreen::new);
         event.register(Registration.OUTPUT_PORT_MENU.get(), OutputPortScreen::new);
         event.register(Registration.AUGMENTER_MENU.get(), AugmenterScreen::new);
-        event.register(Registration.WIRELESS_LINK_MENU.get(), WirelessLinkScreen::new);
-        event.register(Registration.RESEARCH_CONTROLLER_MENU.get(), ResearchControllerScreen::new);
-        event.register(Registration.RESEARCH_ORCHESTRATOR_CONTROLLER_MENU.get(), ResearchOrchestratorControllerScreen::new);
         event.register(Registration.POWER_INPUT_MENU.get(), PowerInputScreen::new);
         event.register(Registration.DATALOGGER_MENU.get(), DataloggerScreen::new);
         event.register(Registration.TRANSLATOR_MENU.get(), TranslatorScreen::new);
-        event.register(Registration.RESEARCH_SAMPLE_FABRICATOR_MENU.get(), ResearchSampleFabricatorScreen::new);
     }
 
     private void onRegisterClientReloadListeners(RegisterClientReloadListenersEvent event) {
@@ -177,13 +163,14 @@ public class INCoreClient {
             }
         }
 
-        if (minecraft.screen != null) {
-            return;
+        while (INCoreKeyMappings.OPEN_RESEARCH_TREE.consumeClick()) {
+            if (minecraft.screen == null || isIncorePlayerUiOpen(minecraft)) {
+                PacketDistributor.sendToServer(new RequestOpenIncoreUiPayload(INCoreUiIds.RESEARCH_TREE));
+            }
         }
 
-        while (INCoreKeyMappings.OPEN_RESEARCH_TREE.consumeClick()) {
-            minecraft.setScreen(new ResearchTreeScreen());
-            ResearchNetworking.requestSnapshot();
+        if (minecraft.screen != null) {
+            return;
         }
 
         while (INCoreKeyMappings.OPEN_NUMISMATICS_BANK.consumeClick()) {
@@ -206,10 +193,12 @@ public class INCoreClient {
         if (!(event.getScreen() instanceof ModularUIContainerScreen screen)) {
             return;
         }
-        if (!(screen.getMenu().uiHolder instanceof PlayerStatusRouteUiHolder routeHolder)) {
+        if (!(screen.getMenu().uiHolder instanceof PlayerStatusRouteUiHolder routeHolder)
+                && !isResearchTreeUiOpen(minecraft)) {
             return;
         }
-        if (routeHolder.consumeCurrentRouteEscape()) {
+        if (screen.getMenu().uiHolder instanceof PlayerStatusRouteUiHolder routeHolder
+                && routeHolder.consumeCurrentRouteEscape()) {
             event.setCanceled(true);
             return;
         }
@@ -240,5 +229,15 @@ public class INCoreClient {
         return minecraft.player != null
                 && minecraft.player.containerMenu instanceof ModularUIContainerMenu menu
                 && menu.uiHolder instanceof PlayerStatusRouteUiHolder;
+    }
+
+    private static boolean isResearchTreeUiOpen(Minecraft minecraft) {
+        return minecraft.player != null
+                && minecraft.player.containerMenu instanceof ModularUIContainerMenu menu
+                && menu.uiHolder instanceof ozokuz.incore.integration.ldlib.ui.research.ResearchTreeUiHolder;
+    }
+
+    private static boolean isIncorePlayerUiOpen(Minecraft minecraft) {
+        return isPlayerStatusRouteUiOpen(minecraft) || isResearchTreeUiOpen(minecraft);
     }
 }

@@ -1,4 +1,4 @@
-package ozokuz.incore.client.features.research;
+package ozokuz.incore.integration.ldlib.ui.research;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -12,21 +12,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-public final class ResearchClientCache {
-    private static Snapshot snapshot = Snapshot.empty();
-    private static String selectedTreeId = "";
-
-    private ResearchClientCache() {
+public final class ResearchSnapshotSupport {
+    private ResearchSnapshotSupport() {
     }
 
-    public static synchronized void updateFromJson(String json) {
+    public static Snapshot parse(String json) {
         JsonObject root;
         try {
-            root = JsonParser.parseString(json).getAsJsonObject();
+            root = JsonParser.parseString(json == null ? "" : json).getAsJsonObject();
         } catch (RuntimeException ignored) {
-            snapshot = Snapshot.empty();
-            selectedTreeId = "";
-            return;
+            return Snapshot.empty();
         }
 
         String teamId = stringOr(root, "teamId", "");
@@ -49,20 +44,18 @@ public final class ResearchClientCache {
         Map<String, Integer> devResearchMaterials = readStringIntMap(root.getAsJsonObject("devResearchMaterials"));
         Map<String, Integer> devLogicModules = readStringIntMap(root.getAsJsonObject("devLogicModules"));
         List<TreeEntry> trees = readTrees(root.getAsJsonArray("trees"));
-        Map<String, CategoryEntry> categoriesById = readCategories(root.getAsJsonArray("categories"));
-        List<NodeEntry> nodes = readNodes(root.getAsJsonArray("nodes"));
-
         Map<String, TreeEntry> treeById = new LinkedHashMap<>();
         for (TreeEntry tree : trees) {
             treeById.put(tree.id(), tree);
         }
-
+        Map<String, CategoryEntry> categoriesById = readCategories(root.getAsJsonArray("categories"));
+        List<NodeEntry> nodes = readNodes(root.getAsJsonArray("nodes"));
         Map<String, NodeEntry> nodeById = new LinkedHashMap<>();
         for (NodeEntry node : nodes) {
             nodeById.put(node.id(), node);
         }
 
-        snapshot = new Snapshot(
+        return new Snapshot(
                 true,
                 teamId,
                 researchEnabled,
@@ -89,47 +82,22 @@ public final class ResearchClientCache {
                 List.copyOf(nodes),
                 Map.copyOf(nodeById)
         );
-
-        if (selectedTreeId.isBlank() || !snapshot.treeById().containsKey(selectedTreeId)) {
-            selectedTreeId = snapshot.trees().isEmpty() ? "" : snapshot.trees().get(0).id();
-        }
-    }
-
-    public static synchronized Snapshot snapshot() {
-        return snapshot;
-    }
-
-    public static synchronized String selectedTreeId() {
-        return selectedTreeId;
-    }
-
-    public static synchronized void setSelectedTreeId(String treeId) {
-        if (treeId == null || treeId.isBlank()) {
-            return;
-        }
-        if (snapshot.treeById().containsKey(treeId)) {
-            selectedTreeId = treeId;
-        }
     }
 
     private static List<TreeEntry> readTrees(JsonArray array) {
         if (array == null) {
             return List.of();
         }
-
         List<TreeEntry> trees = new ArrayList<>();
         for (JsonElement element : array) {
             if (!element.isJsonObject()) {
                 continue;
             }
-
             JsonObject row = element.getAsJsonObject();
             String id = stringOr(row, "id", "");
-            if (id.isBlank()) {
-                continue;
+            if (!id.isBlank()) {
+                trees.add(new TreeEntry(id, stringOr(row, "name", id)));
             }
-            String name = stringOr(row, "name", id);
-            trees.add(new TreeEntry(id, name));
         }
         trees.sort(Comparator.comparing(TreeEntry::id));
         return trees;
@@ -139,21 +107,16 @@ public final class ResearchClientCache {
         if (array == null) {
             return Map.of();
         }
-
         Map<String, CategoryEntry> categories = new LinkedHashMap<>();
         for (JsonElement element : array) {
             if (!element.isJsonObject()) {
                 continue;
             }
-
             JsonObject row = element.getAsJsonObject();
             String id = stringOr(row, "id", "");
-            if (id.isBlank()) {
-                continue;
+            if (!id.isBlank()) {
+                categories.put(id, new CategoryEntry(id, stringOr(row, "name", id), stringOr(row, "icon", "")));
             }
-            String name = stringOr(row, "name", id);
-            String icon = stringOr(row, "icon", "");
-            categories.put(id, new CategoryEntry(id, name, icon));
         }
         return categories;
     }
@@ -162,19 +125,16 @@ public final class ResearchClientCache {
         if (array == null) {
             return List.of();
         }
-
         List<NodeEntry> nodes = new ArrayList<>();
         for (JsonElement element : array) {
             if (!element.isJsonObject()) {
                 continue;
             }
-
             JsonObject row = element.getAsJsonObject();
             String id = stringOr(row, "id", "");
             if (id.isBlank()) {
                 continue;
             }
-
             nodes.add(new NodeEntry(
                     id,
                     stringOr(row, "name", id),
@@ -182,13 +142,12 @@ public final class ResearchClientCache {
                     stringOr(row, "categoryId", ""),
                     List.copyOf(readStringSet(row.getAsJsonArray("prerequisites"))),
                     Math.max(1, intOr(row, "researchTime", 1)),
-                    Math.max(1, intOr(row, "requiredRuns", 3)),
+                    Math.max(1, intOr(row, "requiredRuns", 1)),
                     readLogicRequirements(row.getAsJsonArray("requiredLogicModules")),
                     readMaterialRequirements(row.getAsJsonArray("requiredResearchMaterials")),
                     List.copyOf(readStringSet(row.getAsJsonArray("outputs")))
             ));
         }
-
         nodes.sort(Comparator.comparing(NodeEntry::id));
         return nodes;
     }
@@ -197,7 +156,6 @@ public final class ResearchClientCache {
         if (array == null) {
             return List.of();
         }
-
         List<QueueEntry> queue = new ArrayList<>();
         for (JsonElement element : array) {
             if (!element.isJsonObject()) {
@@ -228,7 +186,6 @@ public final class ResearchClientCache {
         if (array == null) {
             return List.of();
         }
-
         List<StationEntry> stations = new ArrayList<>();
         for (JsonElement element : array) {
             if (!element.isJsonObject()) {
@@ -239,35 +196,18 @@ public final class ResearchClientCache {
             if (stationId.isBlank()) {
                 continue;
             }
-
             JsonObject controllerPos = row.has("controllerPos") && row.get("controllerPos").isJsonObject()
                     ? row.getAsJsonObject("controllerPos")
                     : null;
             JsonObject endpoints = row.has("endpoints") && row.get("endpoints").isJsonObject()
                     ? row.getAsJsonObject("endpoints")
                     : null;
-            JsonArray inputRows = endpoints != null && endpoints.has("inputs") && endpoints.get("inputs").isJsonArray()
-                    ? endpoints.getAsJsonArray("inputs")
-                    : null;
-            JsonObject logicHousing = endpoints != null && endpoints.has("logicHousing") && endpoints.get("logicHousing").isJsonObject()
-                    ? endpoints.getAsJsonObject("logicHousing")
-                    : null;
-            JsonObject researchDrive = endpoints != null && endpoints.has("researchDrive") && endpoints.get("researchDrive").isJsonObject()
-                    ? endpoints.getAsJsonObject("researchDrive")
-                    : null;
-            JsonObject materialStorage = endpoints != null && endpoints.has("materialStorage") && endpoints.get("materialStorage").isJsonObject()
-                    ? endpoints.getAsJsonObject("materialStorage")
-                    : null;
-            JsonArray outputPorts = endpoints != null && endpoints.has("outputPorts") && endpoints.get("outputPorts").isJsonArray()
-                    ? endpoints.getAsJsonArray("outputPorts")
-                    : null;
-            JsonObject augmenter = endpoints != null && endpoints.has("augmenter") && endpoints.get("augmenter").isJsonObject()
-                    ? endpoints.getAsJsonObject("augmenter")
-                    : null;
-            int x = intOr(controllerPos, "x", 0);
-            int y = intOr(controllerPos, "y", 0);
-            int z = intOr(controllerPos, "z", 0);
-
+            JsonArray inputRows = endpoints != null && endpoints.has("inputs") ? endpoints.getAsJsonArray("inputs") : null;
+            JsonObject logicHousing = endpoints != null && endpoints.has("logicHousing") ? endpoints.getAsJsonObject("logicHousing") : null;
+            JsonObject researchDrive = endpoints != null && endpoints.has("researchDrive") ? endpoints.getAsJsonObject("researchDrive") : null;
+            JsonObject materialStorage = endpoints != null && endpoints.has("materialStorage") ? endpoints.getAsJsonObject("materialStorage") : null;
+            JsonArray outputPorts = endpoints != null && endpoints.has("outputPorts") ? endpoints.getAsJsonArray("outputPorts") : null;
+            JsonObject augmenter = endpoints != null && endpoints.has("augmenter") ? endpoints.getAsJsonObject("augmenter") : null;
             stations.add(new StationEntry(
                     stationId,
                     boolOr(row, "formed", false),
@@ -278,9 +218,9 @@ public final class ResearchClientCache {
                     Math.max(0, intOr(row, "powerInputTier", 0)),
                     Math.max(0, intOr(row, "connectedPartCount", 0)),
                     stringOr(row, "dimensionId", ""),
-                    x,
-                    y,
-                    z,
+                    intOr(controllerPos, "x", 0),
+                    intOr(controllerPos, "y", 0),
+                    intOr(controllerPos, "z", 0),
                     readPositions(inputRows),
                     stringOr(row, "outputPortModes", "NONE"),
                     Math.max(0, intOr(row, "mountedDiskTier", 0)),
@@ -295,8 +235,7 @@ public final class ResearchClientCache {
                     readPosition(researchDrive),
                     readPosition(materialStorage),
                     readPositions(outputPorts),
-                    readPosition(augmenter)
-                    ,
+                    readPosition(augmenter),
                     stringOr(row, "stationNetworkId", ""),
                     boolOr(row, "singletonNetwork", false),
                     boolOr(row, "linked", false),
@@ -307,38 +246,10 @@ public final class ResearchClientCache {
         return List.copyOf(stations);
     }
 
-    private static PositionEntry readPosition(JsonObject object) {
-        if (object == null) {
-            return new PositionEntry(0, 0, 0);
-        }
-        return new PositionEntry(intOr(object, "x", 0), intOr(object, "y", 0), intOr(object, "z", 0));
-    }
-
-    private static List<PositionEntry> readPositions(JsonArray array) {
-        if (array == null) {
-            return List.of();
-        }
-
-        List<PositionEntry> positions = new ArrayList<>();
-        for (JsonElement element : array) {
-            if (!element.isJsonObject()) {
-                continue;
-            }
-            JsonObject row = element.getAsJsonObject();
-            positions.add(new PositionEntry(
-                    intOr(row, "x", 0),
-                    intOr(row, "y", 0),
-                    intOr(row, "z", 0)
-            ));
-        }
-        return List.copyOf(positions);
-    }
-
     private static List<LogicModuleRequirement> readLogicRequirements(JsonArray array) {
         if (array == null) {
             return List.of();
         }
-
         List<LogicModuleRequirement> requirements = new ArrayList<>();
         for (JsonElement element : array) {
             if (!element.isJsonObject()) {
@@ -358,7 +269,6 @@ public final class ResearchClientCache {
         if (array == null) {
             return List.of();
         }
-
         List<ResearchMaterialRequirement> requirements = new ArrayList<>();
         for (JsonElement element : array) {
             if (!element.isJsonObject()) {
@@ -374,19 +284,39 @@ public final class ResearchClientCache {
         return List.copyOf(requirements);
     }
 
+    private static PositionEntry readPosition(JsonObject object) {
+        if (object == null) {
+            return new PositionEntry(0, 0, 0);
+        }
+        return new PositionEntry(intOr(object, "x", 0), intOr(object, "y", 0), intOr(object, "z", 0));
+    }
+
+    private static List<PositionEntry> readPositions(JsonArray array) {
+        if (array == null) {
+            return List.of();
+        }
+        List<PositionEntry> positions = new ArrayList<>();
+        for (JsonElement element : array) {
+            if (!element.isJsonObject()) {
+                continue;
+            }
+            JsonObject row = element.getAsJsonObject();
+            positions.add(new PositionEntry(intOr(row, "x", 0), intOr(row, "y", 0), intOr(row, "z", 0)));
+        }
+        return List.copyOf(positions);
+    }
+
     private static Set<String> readStringSet(JsonArray array) {
         if (array == null) {
             return Set.of();
         }
-
         Set<String> values = new LinkedHashSet<>();
         for (JsonElement element : array) {
-            if (!element.isJsonPrimitive()) {
-                continue;
-            }
-            String value = element.getAsString();
-            if (!value.isBlank()) {
-                values.add(value);
+            if (element.isJsonPrimitive()) {
+                String value = element.getAsString();
+                if (!value.isBlank()) {
+                    values.add(value);
+                }
             }
         }
         return values;
@@ -396,17 +326,13 @@ public final class ResearchClientCache {
         if (object == null) {
             return Map.of();
         }
-
         Map<String, Integer> values = new LinkedHashMap<>();
         for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
-            String key = entry.getKey();
-            if (key == null || key.isBlank() || !entry.getValue().isJsonPrimitive()) {
-                continue;
-            }
-
-            int value = Math.max(0, entry.getValue().getAsInt());
-            if (value > 0) {
-                values.put(key, value);
+            if (entry.getValue().isJsonPrimitive()) {
+                int value = Math.max(0, entry.getValue().getAsInt());
+                if (!entry.getKey().isBlank() && value > 0) {
+                    values.put(entry.getKey(), value);
+                }
             }
         }
         return values;
@@ -484,33 +410,7 @@ public final class ResearchClientCache {
             Map<String, NodeEntry> nodeById
     ) {
         public static Snapshot empty() {
-                return new Snapshot(
-                    false,
-                    "",
-                    false,
-                    0,
-                    true,
-                    "none",
-                    "",
-                    0,
-                    0,
-                    0,
-                    false,
-                    0,
-                    List.of(),
-                    Set.of(),
-                    Set.of(),
-                    List.of(),
-                    0,
-                    0,
-                    Map.of(),
-                    Map.of(),
-                    List.of(),
-                    Map.of(),
-                    Map.of(),
-                    List.of(),
-                    Map.of()
-            );
+            return new Snapshot(false, "", false, 0, true, "none", "", 0, 0, 0, false, 0, List.of(), Set.of(), Set.of(), List.of(), 0, 0, Map.of(), Map.of(), List.of(), Map.of(), Map.of(), List.of(), Map.of());
         }
     }
 

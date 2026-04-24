@@ -7,7 +7,6 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import ozokuz.incore.features.research.ResearchManager;
 import ozokuz.incore.features.research.model.ResearchNodeDefinition;
-import ozokuz.incore.features.research.network.ResearchNetworking;
 import ozokuz.incore.features.research.provider.ResearchProviderManager;
 import ozokuz.incore.features.research.registry.ResearchRegistry;
 import ozokuz.incore.features.research.state.ResearchNetworkSavedData;
@@ -302,7 +301,6 @@ public final class ResearchCommands {
         MinecraftServer server = context.getSource().getServer();
         ResearchProviderManager.devProvider().setPower(server, teamId, amount);
         ResearchNetworkSavedData.get(server).setDirty();
-        ResearchNetworking.syncTeam(server, teamId);
 
         context.getSource().sendSuccess(() -> Component.literal("Set team research power to " + amount + "."), true);
         return Command.SINGLE_SUCCESS;
@@ -316,7 +314,6 @@ public final class ResearchCommands {
         MinecraftServer server = context.getSource().getServer();
         ResearchProviderManager.devProvider().setMaterial(server, teamId, materialId, count);
         ResearchNetworkSavedData.get(server).setDirty();
-        ResearchNetworking.syncTeam(server, teamId);
 
         context.getSource().sendSuccess(() -> Component.literal("Set team material '" + materialId + "' to " + count + "."), true);
         return Command.SINGLE_SUCCESS;
@@ -330,7 +327,6 @@ public final class ResearchCommands {
         MinecraftServer server = context.getSource().getServer();
         ResearchProviderManager.devProvider().setModule(server, teamId, tier, count);
         ResearchNetworkSavedData.get(server).setDirty();
-        ResearchNetworking.syncTeam(server, teamId);
 
         context.getSource().sendSuccess(() -> Component.literal("Set team module tier '" + tier + "' to " + count + "."), true);
         return Command.SINGLE_SUCCESS;

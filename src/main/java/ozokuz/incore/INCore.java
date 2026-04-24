@@ -41,7 +41,6 @@ import ozokuz.incore.features.research.discovery.EnvironmentReportRegistry;
 import ozokuz.incore.features.research.discovery.FieldResearchRegistry;
 import ozokuz.incore.features.research.command.ResearchCommands;
 import ozokuz.incore.features.research.material.ResearchMaterialManager;
-import ozokuz.incore.features.research.network.ResearchNetworking;
 import ozokuz.incore.features.research.provider.ResearchProviderManager;
 import ozokuz.incore.features.research.registry.ResearchRegistry;
 import ozokuz.incore.features.machines.multiblock.ElectricPowerInputBlockEntity;
@@ -116,7 +115,6 @@ public class INCore {
         modEventBus.addListener(PlayerLevelNetworking::registerPayloads);
         modEventBus.addListener(TaskNetworking::registerPayloads);
         modEventBus.addListener(BattlePassNetworking::registerPayloads);
-        modEventBus.addListener(ResearchNetworking::registerPayloads);
         modEventBus.addListener(ArenaNetworking::registerPayloads);
         modEventBus.addListener(this::registerCapabilities);
         modEventBus.addListener(CardNetworking::registerPayloads);

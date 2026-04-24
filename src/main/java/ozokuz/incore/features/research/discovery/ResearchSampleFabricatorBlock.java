@@ -1,13 +1,25 @@
 package ozokuz.incore.features.research.discovery;
 
+import com.lowdragmc.lowdraglib2.gui.factory.BlockUIMenuType;
+import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
+import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.ItemSlot;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.inventory.InventorySlots;
 import com.mojang.serialization.MapCodec;
 import ozokuz.incore.Registration;
+import ozokuz.incore.features.research.ResearchManager;
+import ozokuz.incore.features.research.registry.ResearchRegistry;
+import ozokuz.incore.features.research.team.ResearchTeamResolver;
+import ozokuz.incore.integration.ldlib.ui.INCoreLdLibUiScaffold;
+import ozokuz.incore.integration.ldlib.ui.research.ResearchBlockUiWidgets;
+import ozokuz.incore.integration.ldlib.ui.research.ResearchSampleFabricatorBlockUiHolder;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
-import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -24,7 +36,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-public class ResearchSampleFabricatorBlock extends BaseEntityBlock {
+public class ResearchSampleFabricatorBlock extends BaseEntityBlock implements BlockUIMenuType.BlockUI {
     public static final MapCodec<ResearchSampleFabricatorBlock> CODEC = simpleCodec(ResearchSampleFabricatorBlock::new);
 
     public ResearchSampleFabricatorBlock() {
@@ -55,9 +67,8 @@ public class ResearchSampleFabricatorBlock extends BaseEntityBlock {
         if (level.isClientSide) {
             return InteractionResult.SUCCESS;
         }
-        BlockEntity blockEntity = level.getBlockEntity(pos);
-        if (blockEntity instanceof MenuProvider provider && player instanceof ServerPlayer serverPlayer) {
-            serverPlayer.openMenu(provider, pos);
+        if (player instanceof ServerPlayer serverPlayer) {
+            BlockUIMenuType.openUI(serverPlayer, pos);
         }
         return InteractionResult.CONSUME;
     }
@@ -67,11 +78,99 @@ public class ResearchSampleFabricatorBlock extends BaseEntityBlock {
         if (level.isClientSide) {
             return ItemInteractionResult.SUCCESS;
         }
-        BlockEntity blockEntity = level.getBlockEntity(pos);
-        if (blockEntity instanceof MenuProvider provider && player instanceof ServerPlayer serverPlayer) {
-            serverPlayer.openMenu(provider, pos);
+        if (player instanceof ServerPlayer serverPlayer) {
+            BlockUIMenuType.openUI(serverPlayer, pos);
         }
         return ItemInteractionResult.CONSUME;
+    }
+
+    @Override
+    public BlockUIMenuType.BlockUIHolder createUIHolder(Player player, BlockPos pos, BlockState blockState) {
+        return new ResearchSampleFabricatorBlockUiHolder(this, player, pos, blockState);
+    }
+
+    @Override
+    public ModularUI createUI(BlockUIMenuType.BlockUIHolder genericHolder) {
+        ResearchSampleFabricatorBlockUiHolder holder = (ResearchSampleFabricatorBlockUiHolder) genericHolder;
+        ResearchSampleFabricatorBlockEntity fabricator = holder.blockEntity();
+
+        UIElement root = new UIElement().layout(layout -> {
+            layout.widthPercent(100);
+            layout.heightPercent(100);
+            layout.justifyContent(dev.vfyjxf.taffy.style.AlignContent.CENTER);
+            layout.alignItems(dev.vfyjxf.taffy.style.AlignItems.CENTER);
+        });
+        UIElement window = ResearchBlockUiWidgets.wideWindow();
+        window.addChildren(
+                ResearchBlockUiWidgets.title(Component.translatable("block.incore.research_sample_fabricator")),
+                createBody(holder, fabricator)
+        );
+        root.addChild(window);
+        return INCoreLdLibUiScaffold.build(holder.player, root);
+    }
+
+    private static UIElement createBody(ResearchSampleFabricatorBlockUiHolder holder, @Nullable ResearchSampleFabricatorBlockEntity fabricator) {
+        UIElement body = new UIElement().layout(layout -> {
+            layout.widthPercent(100);
+            layout.flexDirection(dev.vfyjxf.taffy.style.FlexDirection.COLUMN);
+            layout.gapAll(8);
+        });
+
+        UIElement slots = new UIElement().layout(layout -> {
+            layout.widthPercent(100);
+            layout.flexDirection(dev.vfyjxf.taffy.style.FlexDirection.ROW);
+            layout.gapAll(12);
+            layout.alignItems(dev.vfyjxf.taffy.style.AlignItems.CENTER);
+        });
+        slots.addChildren(
+                boundSlot(fabricator, 0, "Blank Sample"),
+                boundSlot(fabricator, 1, "Output")
+        );
+        body.addChildren(
+                slots,
+                ResearchBlockUiWidgets.line(Component.literal("Progress: " + (fabricator == null ? 0 : fabricator.progressTicks()) + "/" + (fabricator == null ? 100 : fabricator.maxProgressTicks()))),
+                ResearchBlockUiWidgets.line(Component.literal(fabricator != null && fabricator.isProcessing() ? "Processing" : "Idle"), fabricator != null && fabricator.isProcessing() ? ResearchBlockUiWidgets.TEXT_OK : ResearchBlockUiWidgets.TEXT_MUTED)
+        );
+
+        if (holder.player instanceof ServerPlayer serverPlayer) {
+            String teamId = ResearchTeamResolver.resolveTeamId(serverPlayer);
+            if (teamId != null && !teamId.isBlank()) {
+                for (ResourceLocation nodeId : ResearchRegistry.nodes().keySet().stream().sorted().toList()) {
+                    if (!ResearchManager.isResearched(serverPlayer.server, teamId, nodeId)) {
+                        continue;
+                    }
+                    var fabricate = ResearchBlockUiWidgets.button(Component.literal("Fabricate " + nodeId));
+                    fabricate.setOnServerClick(event -> {
+                        if (fabricator != null) {
+                            fabricator.fabricate(teamId, nodeId);
+                        }
+                    });
+                    body.addChild(fabricate);
+                }
+            }
+        }
+
+        InventorySlots inventorySlots = ResearchBlockUiWidgets.playerInventory();
+        body.addChild(inventorySlots);
+        return body;
+    }
+
+    private static UIElement boundSlot(@Nullable ResearchSampleFabricatorBlockEntity fabricator, int slotIndex, String label) {
+        UIElement column = new UIElement().layout(layout -> {
+            layout.flex(1);
+            layout.flexDirection(dev.vfyjxf.taffy.style.FlexDirection.COLUMN);
+            layout.alignItems(dev.vfyjxf.taffy.style.AlignItems.CENTER);
+            layout.gapAll(4);
+        });
+        ItemSlot slot = ResearchBlockUiWidgets.machineSlot();
+        if (fabricator != null) {
+            slot.bind(fabricator.itemHandler(), slotIndex);
+        }
+        column.addChildren(
+                ResearchBlockUiWidgets.line(Component.literal(label)),
+                slot
+        );
+        return column;
     }
 
     @Override

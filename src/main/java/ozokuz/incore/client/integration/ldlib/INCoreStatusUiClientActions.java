@@ -5,20 +5,17 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import ozokuz.incore.client.INCoreKeyMappings;
-import ozokuz.incore.client.features.research.ResearchTreeScreen;
 import ozokuz.incore.client.features.status.StatusScreenReturnTracker;
 import ozokuz.incore.features.market.network.MarketNetworking;
 import ozokuz.incore.features.numismatics.network.NumismaticsNetworking;
 import ozokuz.incore.features.playerlevel.PlayerFeatureUnlockIds;
 import ozokuz.incore.features.playerlevel.network.PlayerLevelClientCache;
-import ozokuz.incore.features.research.network.ResearchNetworking;
 import ozokuz.incore.integration.ldlib.ui.INCoreUiIds;
 import ozokuz.incore.integration.ldlib.ui.RequestOpenIncoreUiPayload;
 import ozokuz.incore.integration.ldlib.ui.RequestPushIncoreUiPayload;
@@ -46,16 +43,6 @@ public final class INCoreStatusUiClientActions {
         };
     }
 
-    private static void prepareParent(Screen parent) {
-        if (parent != null) {
-            StatusScreenReturnTracker.prepare(parent);
-        }
-    }
-
-    private static Screen legacyReturnTarget() {
-        return isPlayerStatusRouteOpen() ? new ReturnToPlayerStatusScreen() : currentScreen();
-    }
-
     private static void prepareExternalReturnIfNeeded() {
         if (!isPlayerStatusRouteOpen()) {
             return;
@@ -67,10 +54,7 @@ public final class INCoreStatusUiClientActions {
     private static void runAction(PlayerStatusAction action) {
         switch (action) {
             case RESEARCH -> {
-                Screen parent = legacyReturnTarget();
-                closePlayerStatusRouteIfOpen();
-                openScreen(new ResearchTreeScreen(parent));
-                ResearchNetworking.requestSnapshot();
+                openPlayerRoute(INCoreUiIds.RESEARCH_TREE);
             }
             case FTB_QUESTS -> {
                 prepareExternalReturnIfNeeded();
@@ -83,9 +67,7 @@ public final class INCoreStatusUiClientActions {
             }
             case MARKET -> {
                 if (ensureFeatureUnlocked(PlayerFeatureUnlockIds.MARKET_BASIC)) {
-                    Screen parent = legacyReturnTarget();
                     closePlayerStatusRouteIfOpen();
-                    prepareParent(parent);
                     MarketNetworking.requestOpenMarketScreen();
                 }
             }
@@ -99,7 +81,7 @@ public final class INCoreStatusUiClientActions {
                 invokeStaticNoArgs("dev.ftb.mods.ftbteams.net.OpenGUIMessage", "sendToServer");
             }
             case NUMISMATICS -> {
-                Screen parent = legacyReturnTarget();
+                var parent = currentScreen();
                 closePlayerStatusRouteIfOpen();
                 if (parent != null) {
                     StatusScreenReturnTracker.prepareExternal(parent);
@@ -125,14 +107,7 @@ public final class INCoreStatusUiClientActions {
         };
     }
 
-    private static void openScreen(Screen screen) {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft != null) {
-            minecraft.setScreen(screen);
-        }
-    }
-
-    private static Screen currentScreen() {
+    private static net.minecraft.client.gui.screens.Screen currentScreen() {
         Minecraft minecraft = Minecraft.getInstance();
         return minecraft == null ? null : minecraft.screen;
     }

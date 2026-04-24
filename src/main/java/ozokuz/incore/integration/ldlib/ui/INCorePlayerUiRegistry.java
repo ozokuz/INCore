@@ -3,6 +3,7 @@ package ozokuz.incore.integration.ldlib.ui;
 import com.lowdragmc.lowdraglib2.gui.factory.PlayerUIMenuType;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import ozokuz.incore.integration.ldlib.ui.research.ResearchTreeUiHolder;
 import ozokuz.incore.integration.ldlib.ui.player.PlayerStatusRouteUiHolder;
 
 public final class INCorePlayerUiRegistry {
@@ -22,6 +23,7 @@ public final class INCorePlayerUiRegistry {
         register(INCoreUiIds.DUNGEON_DIFFICULTY, ignored -> new PlayerStatusRouteUiHolder());
         register(INCoreUiIds.TASK_OVERVIEW, ignored -> new PlayerStatusRouteUiHolder());
         register(INCoreUiIds.BATTLE_PASS, ignored -> new PlayerStatusRouteUiHolder());
+        register(INCoreUiIds.RESEARCH_TREE, ignored -> new ResearchTreeUiHolder());
         register(INCoreUiIds.PARTY_MANAGEMENT, ignored -> new PlayerStatusRouteUiHolder());
         register(INCoreUiIds.COMBAT_CATALOG, ignored -> new PlayerStatusRouteUiHolder());
         register(INCoreUiIds.SHOP_APP, ignored -> new PlayerStatusRouteUiHolder());

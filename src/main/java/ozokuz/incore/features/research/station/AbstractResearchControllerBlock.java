@@ -1,5 +1,10 @@
 package ozokuz.incore.features.research.station;
 
+import com.lowdragmc.lowdraglib2.gui.factory.BlockUIMenuType;
+import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
+import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
+import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import ozokuz.incore.Registration;
 import ozokuz.incore.features.research.station.network.StationNetworkService;
 import ozokuz.incore.features.research.team.ResearchTeamResolver;
@@ -9,7 +14,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
-import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -30,8 +34,11 @@ import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import ozokuz.incore.integration.ldlib.ui.INCoreLdLibUiScaffold;
+import ozokuz.incore.integration.ldlib.ui.research.ResearchBlockUiWidgets;
+import ozokuz.incore.integration.ldlib.ui.research.ResearchControllerBlockUiHolder;
 
-public abstract class AbstractResearchControllerBlock extends BaseEntityBlock {
+public abstract class AbstractResearchControllerBlock extends BaseEntityBlock implements BlockUIMenuType.BlockUI {
     private final int tier;
 
     protected AbstractResearchControllerBlock(int tier) {
@@ -79,8 +86,8 @@ public abstract class AbstractResearchControllerBlock extends BaseEntityBlock {
             return InteractionResult.SUCCESS;
         }
 
-        if (level.getBlockEntity(pos) instanceof MenuProvider provider && player instanceof ServerPlayer serverPlayer) {
-            serverPlayer.openMenu(provider, pos);
+        if (player instanceof ServerPlayer serverPlayer) {
+            BlockUIMenuType.openUI(serverPlayer, pos);
         }
         return InteractionResult.CONSUME;
     }
@@ -99,10 +106,59 @@ public abstract class AbstractResearchControllerBlock extends BaseEntityBlock {
             return ItemInteractionResult.SUCCESS;
         }
 
-        if (level.getBlockEntity(pos) instanceof MenuProvider provider && player instanceof ServerPlayer serverPlayer) {
-            serverPlayer.openMenu(provider, pos);
+        if (player instanceof ServerPlayer serverPlayer) {
+            BlockUIMenuType.openUI(serverPlayer, pos);
         }
         return ItemInteractionResult.CONSUME;
+    }
+
+    @Override
+    public BlockUIMenuType.BlockUIHolder createUIHolder(Player player, BlockPos pos, BlockState blockState) {
+        return new ResearchControllerBlockUiHolder(this, player, pos, blockState);
+    }
+
+    @Override
+    public ModularUI createUI(BlockUIMenuType.BlockUIHolder genericHolder) {
+        ResearchControllerBlockUiHolder holder = (ResearchControllerBlockUiHolder) genericHolder;
+        ResearchControllerBlockEntity controller = holder.blockEntity();
+
+        UIElement root = new UIElement().layout(layout -> {
+            layout.widthPercent(100);
+            layout.heightPercent(100);
+            layout.justifyContent(dev.vfyjxf.taffy.style.AlignContent.CENTER);
+            layout.alignItems(dev.vfyjxf.taffy.style.AlignItems.CENTER);
+        });
+
+        UIElement window = ResearchBlockUiWidgets.wideWindow();
+        window.addChildren(
+                ResearchBlockUiWidgets.title(net.minecraft.network.chat.Component.translatable("block.incore.research_controller")),
+                statusLine(() -> net.minecraft.network.chat.Component.translatable("screen.incore.research_controller.structure"), () -> net.minecraft.network.chat.Component.translatable(controller != null && controller.isFormed() ? "screen.incore.research_controller.structure.formed" : "screen.incore.research_controller.structure.incomplete")),
+                statusLine(() -> net.minecraft.network.chat.Component.translatable("screen.incore.research_controller.team"), () -> net.minecraft.network.chat.Component.literal(controller == null || controller.teamId().isBlank() ? "Missing" : "Linked")),
+                statusLine(() -> net.minecraft.network.chat.Component.translatable("screen.incore.research_controller.tier"), () -> net.minecraft.network.chat.Component.literal(Integer.toString(controller == null ? 0 : controller.stationTier()))),
+                statusLine(() -> net.minecraft.network.chat.Component.translatable("screen.incore.research_controller.available_power"), () -> net.minecraft.network.chat.Component.literal(Integer.toString(controller == null ? 0 : controller.availableResearchPower(Integer.MAX_VALUE)))),
+                statusLine(() -> net.minecraft.network.chat.Component.translatable("screen.incore.research_controller.inputs"), () -> net.minecraft.network.chat.Component.literal(Integer.toString(controller == null ? 0 : controller.powerInputPositions().size()))),
+                statusLine(() -> net.minecraft.network.chat.Component.translatable("screen.incore.research_controller.outputs"), () -> net.minecraft.network.chat.Component.literal(Integer.toString(controller == null ? 0 : controller.outputPortPositions().size()))),
+                statusLine(() -> net.minecraft.network.chat.Component.translatable("screen.incore.research_controller.drive"), () -> net.minecraft.network.chat.Component.literal(controller != null && controller.researchDrivePos() != null ? "Present" : "Missing")),
+                statusLine(() -> net.minecraft.network.chat.Component.translatable("screen.incore.research_controller.storage"), () -> net.minecraft.network.chat.Component.literal(controller != null && controller.materialStoragePos() != null ? "Present" : "Missing")),
+                statusLine(() -> net.minecraft.network.chat.Component.translatable("screen.incore.research_controller.augmenter"), () -> net.minecraft.network.chat.Component.literal(controller != null && controller.augmenterPos() != null ? "Present" : "Missing"))
+        );
+        root.addChild(window);
+        return INCoreLdLibUiScaffold.build(holder.player, root);
+    }
+
+    private static UIElement statusLine(java.util.function.Supplier<net.minecraft.network.chat.Component> key, java.util.function.Supplier<net.minecraft.network.chat.Component> value) {
+        UIElement row = new UIElement().layout(layout -> {
+            layout.widthPercent(100);
+            layout.flexDirection(dev.vfyjxf.taffy.style.FlexDirection.ROW);
+            layout.justifyContent(dev.vfyjxf.taffy.style.AlignContent.SPACE_BETWEEN);
+            layout.gapAll(8);
+        });
+        Label keyLabel = ResearchBlockUiWidgets.line(key.get());
+        keyLabel.getLayout().flex(1);
+        Label valueLabel = ResearchBlockUiWidgets.line(value.get(), ResearchBlockUiWidgets.TEXT_PRIMARY);
+        valueLabel.bind(DataBindingBuilder.componentS2C(value).build());
+        row.addChildren(keyLabel, valueLabel);
+        return row;
     }
 
     @Override

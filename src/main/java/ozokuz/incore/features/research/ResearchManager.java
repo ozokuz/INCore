@@ -6,7 +6,6 @@ import ozokuz.incore.features.research.event.ResearchLifecycleCallbacks;
 import ozokuz.incore.features.research.model.ResearchCostDefinition;
 import ozokuz.incore.features.research.model.ResearchNodeDefinition;
 import ozokuz.incore.features.research.model.ResearchPowerDefinition;
-import ozokuz.incore.features.research.network.ResearchNetworking;
 import ozokuz.incore.features.research.provider.ResearchProviderManager;
 import ozokuz.incore.features.research.registry.ResearchRegistry;
 import ozokuz.incore.features.research.state.ActiveResearchRun;
@@ -163,7 +162,6 @@ public final class ResearchManager {
                 List.of()
         ));
         data.setDirty();
-        ResearchNetworking.syncTeam(server, teamId);
         return true;
     }
 
@@ -262,7 +260,6 @@ public final class ResearchManager {
         boolean changed = state.discoveredNodes().add(nodeId);
         if (changed) {
             ResearchNetworkSavedData.get(server).setDirty();
-            ResearchNetworking.syncTeam(server, teamId);
         }
         return changed;
     }
@@ -282,7 +279,6 @@ public final class ResearchManager {
 
         if (changed) {
             ResearchNetworkSavedData.get(server).setDirty();
-            ResearchNetworking.syncTeam(server, teamId);
         }
         return changed;
     }
@@ -326,7 +322,6 @@ public final class ResearchManager {
         boolean changed = state.researchQueue().removeIf(entry -> cancelledNodeIds.contains(entry.nodeId()));
         if (changed) {
             ResearchNetworkSavedData.get(server).setDirty();
-            ResearchNetworking.syncTeam(server, teamId);
         }
         return changed;
     }
@@ -340,7 +335,6 @@ public final class ResearchManager {
 
         state.setControllerTier(nextControllerTier);
         ResearchNetworkSavedData.get(server).setDirty();
-        ResearchNetworking.syncTeam(server, teamId);
         return true;
     }
 
@@ -374,7 +368,6 @@ public final class ResearchManager {
 
         if (changed) {
             ResearchNetworkSavedData.get(server).setDirty();
-            ResearchNetworking.syncTeam(server, teamId);
         }
         return changed;
     }

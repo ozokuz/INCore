@@ -1,6 +1,5 @@
 package ozokuz.incore.features.research.station.network;
 
-import ozokuz.incore.features.research.network.ResearchNetworking;
 import ozokuz.incore.features.research.station.ResearchControllerBlockEntity;
 import ozokuz.incore.features.research.station.ResearchMultiblockStationRegistry;
 import ozokuz.incore.features.research.station.ResearchOrchestrationService;
@@ -33,9 +32,7 @@ public final class StationNetworkService {
         if (server == null) {
             return;
         }
-        for (String teamId : ResearchMultiblockStationRegistry.teamIds(server)) {
-            ResearchNetworking.syncTeam(server, teamId);
-        }
+        ResearchMultiblockStationRegistry.teamIds(server);
     }
 
     public static TeamStationNetworkSnapshot snapshot(MinecraftServer server, String teamId) {

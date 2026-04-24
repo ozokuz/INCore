@@ -1,0 +1,789 @@
+package ozokuz.incore.integration.ldlib.ui.research;
+
+import com.lowdragmc.lowdraglib2.gui.sync.bindings.IBindable;
+import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
+import com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture;
+import com.lowdragmc.lowdraglib2.gui.texture.ItemStackTexture;
+import com.lowdragmc.lowdraglib2.gui.texture.RectTexture;
+import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
+import com.lowdragmc.lowdraglib2.gui.ui.data.Horizontal;
+import com.lowdragmc.lowdraglib2.gui.ui.data.ScrollDisplay;
+import com.lowdragmc.lowdraglib2.gui.ui.data.ScrollerMode;
+import com.lowdragmc.lowdraglib2.gui.ui.data.TextWrap;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.GraphView;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Selector;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
+import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
+import dev.vfyjxf.taffy.style.AlignContent;
+import dev.vfyjxf.taffy.style.AlignItems;
+import dev.vfyjxf.taffy.style.FlexDirection;
+import dev.vfyjxf.taffy.style.TaffyPosition;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import org.jetbrains.annotations.Nullable;
+import ozokuz.incore.features.research.ResearchManager;
+import ozokuz.incore.features.research.team.ResearchTeamResolver;
+import ozokuz.incore.integration.ldlib.ui.INCorePlayerUiNavigator;
+
+final class ResearchTreeUiElement extends UIElement implements IBindable<String> {
+    private static final int WINDOW_FILL = 0xE218202B;
+    private static final int WINDOW_BORDER = 0xFF778CA6;
+    private static final int PANEL_FILL = 0xD01E2834;
+    private static final int PANEL_BORDER = 0x805E7390;
+    private static final int PANEL_FILL_ALT = 0xD0263342;
+    private static final int ACCENT = 0xFF63A8E6;
+    private static final int ACCENT_DIM = 0xFF355A78;
+    private static final int TEXT_PRIMARY = 0xFFF0F5FF;
+    private static final int TEXT_SECONDARY = 0xFFB3C5DA;
+    private static final int TEXT_MUTED = 0xFF8CA0B6;
+    private static final int TEXT_WARN = 0xFFFFB47A;
+    private static final int TEXT_OK = 0xFF97D8B6;
+    private static final int NODE_W = 110;
+    private static final int NODE_H = 40;
+    private static final int NODE_X_STEP = 148;
+    private static final int NODE_Y_STEP = 78;
+
+    private enum FilterMode {
+        ALL,
+        DISCOVERED,
+        AVAILABLE
+    }
+
+    private String currentJson = "";
+    private ResearchSnapshotSupport.Snapshot snapshot = ResearchSnapshotSupport.Snapshot.empty();
+    private String selectedTreeId = "";
+    private String selectedNodeId = "";
+    private String searchQuery = "";
+    private FilterMode filterMode = FilterMode.ALL;
+
+    private final TextField selectedNodeSync = new TextField();
+
+    ResearchTreeUiElement() {
+        layout(layout -> {
+            layout.widthPercent(100);
+            layout.heightPercent(100);
+        });
+        selectedNodeSync.setDisplay(false);
+        selectedNodeSync.bind(DataBindingBuilder.string(() -> selectedNodeId, value -> selectedNodeId = value == null ? "" : value).build());
+        internalSetup();
+        rebuild();
+    }
+
+    @Override
+    public String getValue() {
+        return currentJson;
+    }
+
+    @Override
+    public ResearchTreeUiElement setValue(@Nullable String value) {
+        String nextJson = value == null ? "" : value;
+        if (nextJson.equals(currentJson) && !getChildren().isEmpty()) {
+            return this;
+        }
+        currentJson = nextJson;
+        snapshot = ResearchSnapshotSupport.parse(nextJson);
+        reconcileSelection();
+        rebuild();
+        return this;
+    }
+
+    private void rebuild() {
+        clearAllChildren();
+        addChildren(
+                selectedNodeSync,
+                overlay().addChild(createWindow())
+        );
+    }
+
+    private UIElement overlay() {
+        return new UIElement()
+                .layout(layout -> {
+                    layout.widthPercent(100);
+                    layout.heightPercent(100);
+                    layout.justifyContent(AlignContent.CENTER);
+                    layout.alignItems(AlignItems.CENTER);
+                })
+                .style(style -> style.backgroundTexture(RectTexture.of(0x76000000)));
+    }
+
+    private UIElement createWindow() {
+        UIElement window = surface(WINDOW_FILL, WINDOW_BORDER, 10)
+                .layout(layout -> {
+                    layout.widthPercent(96);
+                    layout.heightPercent(94);
+                    layout.maxWidth(900);
+                    layout.maxHeight(620);
+                    layout.minWidth(420);
+                    layout.minHeight(320);
+                    layout.flexDirection(FlexDirection.COLUMN);
+                    layout.gapAll(8);
+                    layout.paddingAll(10);
+                });
+
+        window.addChildren(
+                header(),
+                content()
+        );
+        return window;
+    }
+
+    private UIElement header() {
+        UIElement row = new UIElement().layout(layout -> {
+            layout.widthPercent(100);
+            layout.flexDirection(FlexDirection.ROW);
+            layout.alignItems(AlignItems.CENTER);
+            layout.justifyContent(AlignContent.SPACE_BETWEEN);
+            layout.gapAll(8);
+        });
+
+        Label title = label(Component.translatable("screen.incore.research.title"), TEXT_PRIMARY, true);
+        title.layout(layout -> layout.flex(1));
+
+        Button back = actionButton(Component.translatable("gui.back"), 72);
+        back.setOnServerClick(event -> {
+            if (getModularUI() != null && getModularUI().player instanceof ServerPlayer serverPlayer) {
+                INCorePlayerUiNavigator.goBack(serverPlayer);
+            }
+        });
+
+        row.addChildren(title, back);
+        return row;
+    }
+
+    private UIElement content() {
+        UIElement row = new UIElement().layout(layout -> {
+            layout.flex(1);
+            layout.widthPercent(100);
+            layout.minHeight(0);
+            layout.flexDirection(FlexDirection.ROW);
+            layout.gapAll(8);
+        });
+
+        UIElement left = new UIElement().layout(layout -> {
+            layout.flexBasisPercent(34);
+            layout.minWidth(230);
+            layout.maxWidth(320);
+            layout.heightPercent(100);
+            layout.minHeight(0);
+            layout.flexDirection(FlexDirection.COLUMN);
+            layout.gapAll(8);
+        });
+        left.addChildren(controlsPanel(), detailsPanel(), queuePanel());
+
+        UIElement right = surface(PANEL_FILL_ALT, PANEL_BORDER, 8)
+                .layout(layout -> {
+                    layout.flex(1);
+                    layout.heightPercent(100);
+                    layout.minWidth(0);
+                    layout.minHeight(0);
+                    layout.flexDirection(FlexDirection.COLUMN);
+                    layout.gapAll(8);
+                    layout.paddingAll(8);
+                });
+        right.addChildren(
+                sectionTitle(Component.translatable("screen.incore.research.graph")),
+                graphPanel(),
+                sectionTitle(Component.translatable("screen.incore.research.list")),
+                listPanel()
+        );
+
+        row.addChildren(left, right);
+        return row;
+    }
+
+    private UIElement controlsPanel() {
+        UIElement panel = surface(PANEL_FILL, PANEL_BORDER, 8)
+                .layout(layout -> {
+                    layout.widthPercent(100);
+                    layout.flexDirection(FlexDirection.COLUMN);
+                    layout.gapAll(6);
+                    layout.paddingAll(8);
+                });
+        panel.addChildren(
+                sectionTitle(Component.translatable("screen.incore.research.tree_selector")),
+                treeSelector(),
+                searchField(),
+                filterRow(),
+                networkSummary()
+        );
+        return panel;
+    }
+
+    private UIElement treeSelector() {
+        Selector<String> selector = new Selector<>();
+        List<String> treeIds = snapshot.trees().stream().map(ResearchSnapshotSupport.TreeEntry::id).toList();
+        selector.setCandidates(treeIds);
+        selector.setSelected(selectedTreeId);
+        selector.setCandidateUIProvider(value -> label(Component.literal(treeLabel(value)), TEXT_PRIMARY, false));
+        selector.setOnValueChanged(value -> {
+            selectedTreeId = value == null ? "" : value;
+            if (!nodesInSelectedTree().stream().map(ResearchSnapshotSupport.NodeEntry::id).toList().contains(selectedNodeId)) {
+                selectedNodeId = "";
+                selectedNodeSync.setText("");
+            }
+            rebuild();
+        });
+        selector.layout(layout -> {
+            layout.widthPercent(100);
+            layout.height(18);
+        });
+        return selector;
+    }
+
+    private UIElement searchField() {
+        TextField search = new TextField().setAnyString().setText(searchQuery);
+        search.layout(layout -> {
+            layout.widthPercent(100);
+            layout.height(18);
+        });
+        search.textFieldStyle(style -> style
+                .placeholder(Component.translatable("screen.incore.research.search"))
+                .textColor(TEXT_PRIMARY)
+                .errorColor(TEXT_WARN)
+        );
+        search.setTextResponder(value -> {
+            searchQuery = value == null ? "" : value;
+            rebuild();
+        });
+        return search;
+    }
+
+    private UIElement filterRow() {
+        UIElement row = new UIElement().layout(layout -> {
+            layout.widthPercent(100);
+            layout.flexDirection(FlexDirection.ROW);
+            layout.gapAll(4);
+        });
+        row.addChildren(
+                filterButton(FilterMode.ALL, Component.translatable("screen.incore.research.filter.all")),
+                filterButton(FilterMode.DISCOVERED, Component.translatable("screen.incore.research.filter.discovered")),
+                filterButton(FilterMode.AVAILABLE, Component.translatable("screen.incore.research.filter.available"))
+        );
+        return row;
+    }
+
+    private Button filterButton(FilterMode mode, Component label) {
+        Button button = actionButton(label, 0);
+        button.layout(layout -> {
+            layout.flex(1);
+            layout.height(18);
+        });
+        if (mode == filterMode) {
+            button.buttonStyle(style -> style
+                    .baseTexture(RectTexture.of(ACCENT))
+                    .hoverTexture(RectTexture.of(ACCENT))
+                    .pressedTexture(RectTexture.of(ACCENT_DIM))
+            );
+        }
+        button.setOnClick(event -> {
+            filterMode = mode;
+            rebuild();
+        });
+        return button;
+    }
+
+    private UIElement networkSummary() {
+        UIElement column = new UIElement().layout(layout -> {
+            layout.widthPercent(100);
+            layout.flexDirection(FlexDirection.COLUMN);
+            layout.gapAll(2);
+        });
+        column.addChildren(
+                smallLabel(Component.translatable("screen.incore.research.controller_tier", snapshot.controllerTier()), TEXT_SECONDARY),
+                smallLabel(Component.translatable("screen.incore.research.station_networks", snapshot.stationNetworkCount(), snapshot.activeStationCount(), snapshot.linkedStationCount()), snapshot.stationNetworkValid() ? TEXT_SECONDARY : TEXT_WARN),
+                smallLabel(Component.translatable(snapshot.stationNetworkValid() ? "screen.incore.research.network_status.ok" : "screen.incore.research.network_status.conflict"), snapshot.stationNetworkValid() ? TEXT_OK : TEXT_WARN)
+        );
+        if (!snapshot.stationNetworkWarning().isBlank()) {
+            column.addChild(smallLabel(Component.literal(snapshot.stationNetworkWarning()), TEXT_WARN));
+        }
+        return column;
+    }
+
+    private UIElement detailsPanel() {
+        UIElement panel = surface(PANEL_FILL, PANEL_BORDER, 8)
+                .layout(layout -> {
+                    layout.widthPercent(100);
+                    layout.flexDirection(FlexDirection.COLUMN);
+                    layout.gapAll(6);
+                    layout.paddingAll(8);
+                });
+        panel.addChild(sectionTitle(Component.translatable("screen.incore.research.status")));
+
+        ResearchSnapshotSupport.NodeEntry selected = selectedNode();
+        if (selected == null) {
+            panel.addChild(smallLabel(Component.translatable("screen.incore.research.no_selection"), TEXT_MUTED));
+            return panel;
+        }
+
+        panel.addChildren(
+                label(Component.literal(selected.name()), TEXT_PRIMARY, false),
+                smallLabel(Component.literal(nodeStatusLabel(selected)), statusColor(selected)),
+                smallLabel(Component.translatable("screen.incore.research.requirement_time", selected.researchTime()), TEXT_SECONDARY),
+                smallLabel(Component.translatable("screen.incore.research.requirement_runs", selected.requiredRuns()), TEXT_SECONDARY),
+                smallLabel(Component.translatable("screen.incore.research.requirement_modules", trim(formatModuleRequirements(selected), 42)), TEXT_MUTED),
+                smallLabel(Component.translatable("screen.incore.research.requirement_materials", trim(formatMaterialRequirements(selected), 42)), TEXT_MUTED),
+                selectedActionRow(selected)
+        );
+        return panel;
+    }
+
+    private UIElement selectedActionRow(ResearchSnapshotSupport.NodeEntry selected) {
+        UIElement row = new UIElement().layout(layout -> {
+            layout.widthPercent(100);
+            layout.flexDirection(FlexDirection.ROW);
+            layout.gapAll(4);
+        });
+
+        Button queue = actionButton(Component.translatable("screen.incore.research.queue"), 0);
+        queue.layout(layout -> {
+            layout.flex(1);
+            layout.height(18);
+        });
+        queue.setActive(canQueue(selected));
+        queue.setOnServerClick(event -> {
+            if (getModularUI() != null && getModularUI().player instanceof ServerPlayer serverPlayer) {
+                ResourceLocation nodeId = ResourceLocation.tryParse(selectedNodeId);
+                String teamId = ResearchTeamResolver.resolveTeamId(serverPlayer);
+                if (nodeId != null && teamId != null && !teamId.isBlank()) {
+                    ResearchManager.queueResearch(serverPlayer.server, teamId, nodeId);
+                }
+            }
+        });
+
+        Button cancel = actionButton(Component.translatable("gui.cancel"), 0);
+        cancel.layout(layout -> {
+            layout.flex(1);
+            layout.height(18);
+        });
+        cancel.setActive(isQueued(selected.id()));
+        cancel.setOnServerClick(event -> {
+            if (getModularUI() != null && getModularUI().player instanceof ServerPlayer serverPlayer) {
+                ResourceLocation nodeId = ResourceLocation.tryParse(selectedNodeId);
+                String teamId = ResearchTeamResolver.resolveTeamId(serverPlayer);
+                if (nodeId != null && teamId != null && !teamId.isBlank()) {
+                    ResearchManager.cancelQueuedResearchCascade(serverPlayer.server, teamId, nodeId);
+                }
+            }
+        });
+
+        row.addChildren(queue, cancel);
+        return row;
+    }
+
+    private UIElement queuePanel() {
+        UIElement panel = surface(PANEL_FILL, PANEL_BORDER, 8)
+                .layout(layout -> {
+                    layout.flex(1);
+                    layout.widthPercent(100);
+                    layout.minHeight(0);
+                    layout.flexDirection(FlexDirection.COLUMN);
+                    layout.gapAll(6);
+                    layout.paddingAll(8);
+                });
+        panel.addChild(sectionTitle(Component.translatable("screen.incore.research.queue")));
+
+        ScrollerView scroller = scroller();
+        if (snapshot.researchQueue().isEmpty()) {
+            scroller.addScrollViewChild(smallLabel(Component.literal("-"), TEXT_MUTED));
+        } else {
+            for (ResearchSnapshotSupport.QueueEntry entry : snapshot.researchQueue()) {
+                scroller.addScrollViewChild(queueRow(entry));
+            }
+        }
+        panel.addChild(scroller);
+        return panel;
+    }
+
+    private UIElement queueRow(ResearchSnapshotSupport.QueueEntry entry) {
+        ResearchSnapshotSupport.NodeEntry node = snapshot.nodeById().get(entry.nodeId());
+        UIElement row = surface(0xB9222E3B, PANEL_BORDER, 6)
+                .layout(layout -> {
+                    layout.widthPercent(100);
+                    layout.flexDirection(FlexDirection.COLUMN);
+                    layout.gapAll(4);
+                    layout.paddingAll(6);
+                });
+
+        UIElement top = new UIElement().layout(layout -> {
+            layout.widthPercent(100);
+            layout.flexDirection(FlexDirection.ROW);
+            layout.alignItems(AlignItems.CENTER);
+            layout.gapAll(4);
+        });
+        top.addChildren(
+                iconFor(node).layout(layout -> {
+                    layout.width(16);
+                    layout.height(16);
+                }),
+                smallLabel(Component.literal(node == null ? entry.nodeId() : node.name()), TEXT_PRIMARY).layout(layout -> layout.flex(1))
+        );
+        Button cancel = actionButton(Component.literal("x"), 18);
+        cancel.layout(layout -> {
+            layout.width(20);
+            layout.height(18);
+        });
+        cancel.setOnServerClick(event -> {
+            if (getModularUI() != null && getModularUI().player instanceof ServerPlayer serverPlayer) {
+                ResourceLocation nodeId = ResourceLocation.tryParse(entry.nodeId());
+                String teamId = ResearchTeamResolver.resolveTeamId(serverPlayer);
+                if (nodeId != null && teamId != null && !teamId.isBlank()) {
+                    ResearchManager.cancelQueuedResearchCascade(serverPlayer.server, teamId, nodeId);
+                }
+            }
+        });
+        top.addChild(cancel);
+
+        row.addChildren(
+                top,
+                smallLabel(Component.literal(entry.status()), TEXT_SECONDARY),
+                smallLabel(Component.literal(overallProgress(entry) + "/" + overallRequired(entry)), TEXT_MUTED)
+        );
+        row.addEventListener(UIEvents.MOUSE_DOWN, event -> selectNode(entry.nodeId()));
+        return row;
+    }
+
+    private UIElement graphPanel() {
+        GraphView graph = new GraphView();
+        graph.layout(layout -> {
+            layout.widthPercent(100);
+            layout.minHeight(180);
+            layout.flex(1);
+        });
+        graph.graphViewStyle(style -> style.minScale(0.35f).maxScale(2.5f).allowPan(true).allowZoom(true).gridSize(48f));
+
+        Map<String, int[]> positions = layoutNodes();
+        for (ResearchSnapshotSupport.NodeEntry node : nodesInSelectedTree()) {
+            int[] pos = positions.get(node.id());
+            if (pos == null) {
+                continue;
+            }
+            Button nodeButton = actionButton(Component.literal(trim(node.name(), 18)), 0);
+            nodeButton.layout(layout -> {
+                layout.positionType(TaffyPosition.ABSOLUTE);
+                layout.left(pos[0]);
+                layout.top(pos[1]);
+                layout.width(NODE_W);
+                layout.height(NODE_H);
+            });
+            if (node.id().equals(selectedNodeId)) {
+                nodeButton.buttonStyle(style -> style
+                        .baseTexture(RectTexture.of(ACCENT))
+                        .hoverTexture(RectTexture.of(ACCENT))
+                        .pressedTexture(RectTexture.of(ACCENT_DIM))
+                );
+            }
+            nodeButton.setOnClick(event -> selectNode(node.id()));
+            graph.addContentChild(nodeButton);
+        }
+        graph.fitToChildren(24f, 0.35f);
+        return graph;
+    }
+
+    private UIElement listPanel() {
+        ScrollerView scroller = scroller();
+        for (ResearchSnapshotSupport.NodeEntry node : filteredNodes()) {
+            Button row = actionButton(Component.literal(trim(node.name(), 34)), 18);
+            row.layout(layout -> {
+                layout.widthPercent(100);
+                layout.height(18);
+            });
+            if (node.id().equals(selectedNodeId)) {
+                row.buttonStyle(style -> style
+                        .baseTexture(RectTexture.of(ACCENT_DIM))
+                        .hoverTexture(RectTexture.of(ACCENT))
+                        .pressedTexture(RectTexture.of(ACCENT_DIM))
+                );
+            }
+            row.setOnClick(event -> selectNode(node.id()));
+            scroller.addScrollViewChild(row);
+        }
+        if (filteredNodes().isEmpty()) {
+            scroller.addScrollViewChild(smallLabel(Component.translatable("screen.incore.research.no_trees"), TEXT_MUTED));
+        }
+        return scroller;
+    }
+
+    private void selectNode(String nodeId) {
+        selectedNodeId = nodeId == null ? "" : nodeId;
+        selectedNodeSync.setText(selectedNodeId);
+        rebuild();
+    }
+
+    private void reconcileSelection() {
+        if (!snapshot.treeById().containsKey(selectedTreeId)) {
+            selectedTreeId = snapshot.trees().isEmpty() ? "" : snapshot.trees().get(0).id();
+        }
+        if (!selectedNodeId.isBlank() && snapshot.nodeById().containsKey(selectedNodeId)) {
+            return;
+        }
+        List<ResearchSnapshotSupport.NodeEntry> nodes = filteredNodes();
+        selectedNodeId = nodes.isEmpty() ? "" : nodes.get(0).id();
+        selectedNodeSync.setText(selectedNodeId);
+    }
+
+    private ResearchSnapshotSupport.NodeEntry selectedNode() {
+        return snapshot.nodeById().get(selectedNodeId);
+    }
+
+    private List<ResearchSnapshotSupport.NodeEntry> nodesInSelectedTree() {
+        return snapshot.nodes().stream()
+                .filter(node -> selectedTreeId.isBlank() || selectedTreeId.equals(node.treeId()))
+                .sorted(Comparator.comparing(ResearchSnapshotSupport.NodeEntry::name).thenComparing(ResearchSnapshotSupport.NodeEntry::id))
+                .toList();
+    }
+
+    private List<ResearchSnapshotSupport.NodeEntry> filteredNodes() {
+        String query = searchQuery.toLowerCase(Locale.ROOT);
+        return nodesInSelectedTree().stream()
+                .filter(node -> query.isBlank() || node.name().toLowerCase(Locale.ROOT).contains(query) || node.id().toLowerCase(Locale.ROOT).contains(query))
+                .filter(node -> switch (filterMode) {
+                    case ALL -> true;
+                    case DISCOVERED -> snapshot.discoveredNodeIds().contains(node.id()) || snapshot.completedNodeIds().contains(node.id());
+                    case AVAILABLE -> canQueue(node);
+                })
+                .toList();
+    }
+
+    private Map<String, int[]> layoutNodes() {
+        List<ResearchSnapshotSupport.NodeEntry> nodes = nodesInSelectedTree();
+        Map<String, ResearchSnapshotSupport.NodeEntry> nodeById = new HashMap<>();
+        for (ResearchSnapshotSupport.NodeEntry node : nodes) {
+            nodeById.put(node.id(), node);
+        }
+        Map<String, Integer> depthById = new LinkedHashMap<>();
+        for (ResearchSnapshotSupport.NodeEntry node : nodes) {
+            computeDepth(node.id(), nodeById, depthById);
+        }
+        Map<Integer, List<ResearchSnapshotSupport.NodeEntry>> byDepth = new LinkedHashMap<>();
+        for (ResearchSnapshotSupport.NodeEntry node : nodes) {
+            byDepth.computeIfAbsent(depthById.getOrDefault(node.id(), 0), ignored -> new ArrayList<>()).add(node);
+        }
+        Map<String, int[]> positions = new HashMap<>();
+        for (Map.Entry<Integer, List<ResearchSnapshotSupport.NodeEntry>> entry : byDepth.entrySet()) {
+            List<ResearchSnapshotSupport.NodeEntry> depthNodes = entry.getValue();
+            depthNodes.sort(Comparator.comparing(ResearchSnapshotSupport.NodeEntry::name).thenComparing(ResearchSnapshotSupport.NodeEntry::id));
+            for (int i = 0; i < depthNodes.size(); i++) {
+                positions.put(depthNodes.get(i).id(), new int[]{entry.getKey() * NODE_X_STEP, i * NODE_Y_STEP});
+            }
+        }
+        return positions;
+    }
+
+    private int computeDepth(String nodeId, Map<String, ResearchSnapshotSupport.NodeEntry> nodeById, Map<String, Integer> depthById) {
+        Integer cached = depthById.get(nodeId);
+        if (cached != null) {
+            return cached;
+        }
+        ResearchSnapshotSupport.NodeEntry node = nodeById.get(nodeId);
+        if (node == null || node.prerequisites().isEmpty()) {
+            depthById.put(nodeId, 0);
+            return 0;
+        }
+        int depth = 0;
+        for (String prerequisiteId : node.prerequisites()) {
+            depth = Math.max(depth, computeDepth(prerequisiteId, nodeById, depthById) + 1);
+        }
+        depthById.put(nodeId, depth);
+        return depth;
+    }
+
+    private boolean canQueue(ResearchSnapshotSupport.NodeEntry node) {
+        return node != null
+                && snapshot.discoveredNodeIds().contains(node.id())
+                && !snapshot.completedNodeIds().contains(node.id())
+                && snapshot.completedNodeIds().containsAll(node.prerequisites())
+                && !isQueued(node.id())
+                && snapshot.stationNetworkValid()
+                && snapshot.stationNetworkCount() <= 1;
+    }
+
+    private boolean isQueued(String nodeId) {
+        return snapshot.researchQueue().stream().anyMatch(entry -> nodeId.equals(entry.nodeId()));
+    }
+
+    private String nodeStatusLabel(ResearchSnapshotSupport.NodeEntry node) {
+        if (snapshot.completedNodeIds().contains(node.id())) {
+            return "Completed";
+        }
+        if (isQueued(node.id())) {
+            return "Queued";
+        }
+        if (canQueue(node)) {
+            return "Ready";
+        }
+        if (snapshot.discoveredNodeIds().contains(node.id())) {
+            return "Discovered";
+        }
+        return "Locked";
+    }
+
+    private int statusColor(ResearchSnapshotSupport.NodeEntry node) {
+        if (snapshot.completedNodeIds().contains(node.id())) {
+            return TEXT_OK;
+        }
+        if (isQueued(node.id())) {
+            return ACCENT;
+        }
+        if (canQueue(node)) {
+            return TEXT_PRIMARY;
+        }
+        if (snapshot.discoveredNodeIds().contains(node.id())) {
+            return TEXT_SECONDARY;
+        }
+        return TEXT_MUTED;
+    }
+
+    private String formatModuleRequirements(ResearchSnapshotSupport.NodeEntry node) {
+        if (node.requiredLogicModules().isEmpty()) {
+            return "-";
+        }
+        return node.requiredLogicModules().stream()
+                .map(req -> req.moduleTier() + " x" + req.durabilityCost())
+                .reduce((left, right) -> left + ", " + right)
+                .orElse("-");
+    }
+
+    private String formatMaterialRequirements(ResearchSnapshotSupport.NodeEntry node) {
+        if (node.requiredResearchMaterials().isEmpty()) {
+            return "-";
+        }
+        return node.requiredResearchMaterials().stream()
+                .map(req -> req.materialId() + " x" + req.count())
+                .reduce((left, right) -> left + ", " + right)
+                .orElse("-");
+    }
+
+    private String treeLabel(String treeId) {
+        ResearchSnapshotSupport.TreeEntry tree = snapshot.treeById().get(treeId);
+        return tree == null ? treeId : tree.name();
+    }
+
+    private UIElement iconFor(@Nullable ResearchSnapshotSupport.NodeEntry node) {
+        ItemStack icon = queueIcon(node);
+        return new UIElement().style(style -> style.backgroundTexture(new ItemStackTexture(icon.isEmpty() ? new ItemStack(Items.BOOK) : icon)));
+    }
+
+    private ItemStack queueIcon(@Nullable ResearchSnapshotSupport.NodeEntry node) {
+        if (node == null) {
+            return new ItemStack(Items.BOOK);
+        }
+        ResearchSnapshotSupport.CategoryEntry category = snapshot.categoriesById().get(node.categoryId());
+        if (category == null || category.iconId().isBlank()) {
+            return new ItemStack(Items.BOOK);
+        }
+        ResourceLocation itemId = ResourceLocation.tryParse(category.iconId());
+        if (itemId == null) {
+            return new ItemStack(Items.BOOK);
+        }
+        Item item = BuiltInRegistries.ITEM.get(itemId);
+        return item == Items.AIR ? new ItemStack(Items.BOOK) : new ItemStack(item);
+    }
+
+    private static int overallRequired(ResearchSnapshotSupport.QueueEntry entry) {
+        return Math.max(1, entry.requiredRuns() * Math.max(1, entry.runTickRequired()));
+    }
+
+    private static int overallProgress(ResearchSnapshotSupport.QueueEntry entry) {
+        return (entry.completedRuns() * Math.max(1, entry.runTickRequired())) + Math.max(0, entry.runTickProgress());
+    }
+
+    private static UIElement surface(int fill, int border, int padding) {
+        return new UIElement()
+                .style(style -> {
+                    style.backgroundTexture(RectTexture.of(fill));
+                    style.overlayTexture(new ColorBorderTexture(1, border));
+                })
+                .layout(layout -> layout.paddingAll(padding));
+    }
+
+    private static Label label(Component text, int color, boolean large) {
+        Label label = new Label();
+        label.setText(text);
+        label.textStyle(style -> style
+                .textColor(color)
+                .adaptiveWidth(false)
+                .textWrap(TextWrap.HIDE)
+                .fontSize(large ? 10 : 8)
+                .textAlignHorizontal(Horizontal.LEFT)
+        );
+        label.getLayout().widthPercent(100);
+        return label;
+    }
+
+    private static Label sectionTitle(Component text) {
+        return label(text, TEXT_PRIMARY, false);
+    }
+
+    private static Label smallLabel(Component text, int color) {
+        return label(text, color, false);
+    }
+
+    private static Button actionButton(Component text, float width) {
+        Button button = new Button().setText(text);
+        button.layout(layout -> {
+            if (width > 0) {
+                layout.width(width);
+            } else {
+                layout.widthPercent(100);
+            }
+            layout.alignItems(AlignItems.CENTER);
+            layout.justifyContent(AlignContent.CENTER);
+            layout.paddingHorizontal(6);
+        });
+        button.textStyle(style -> style
+                .textColor(TEXT_PRIMARY)
+                .adaptiveWidth(false)
+                .textWrap(TextWrap.HIDE)
+                .textAlignHorizontal(Horizontal.CENTER)
+        );
+        button.buttonStyle(style -> style
+                .baseTexture(RectTexture.of(ACCENT_DIM))
+                .hoverTexture(RectTexture.of(ACCENT))
+                .pressedTexture(RectTexture.of(0xFF264156))
+        );
+        return button;
+    }
+
+    private static ScrollerView scroller() {
+        ScrollerView scroller = new ScrollerView()
+                .scrollerStyle(style -> style.mode(ScrollerMode.VERTICAL).horizontalScrollDisplay(ScrollDisplay.NEVER).verticalScrollDisplay(ScrollDisplay.AUTO));
+        scroller.layout(layout -> {
+            layout.flex(1);
+            layout.widthPercent(100);
+            layout.minHeight(0);
+        });
+        scroller.viewPort.style(style -> style.backgroundTexture(RectTexture.of(0x00000000)));
+        scroller.viewContainer.layout(layout -> {
+            layout.widthPercent(100);
+            layout.flexDirection(FlexDirection.COLUMN);
+            layout.gapAll(4);
+        });
+        scroller.verticalScroller.headButton.setDisplay(false);
+        scroller.verticalScroller.tailButton.setDisplay(false);
+        scroller.horizontalScroller.headButton.setDisplay(false);
+        scroller.horizontalScroller.tailButton.setDisplay(false);
+        return scroller;
+    }
+
+    private static String trim(String value, int max) {
+        if (value == null || value.length() <= max) {
+            return value == null ? "" : value;
+        }
+        return value.substring(0, Math.max(0, max - 1)) + "…";
+    }
+}
