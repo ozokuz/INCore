@@ -326,6 +326,41 @@ public final class ResearchManager {
         return changed;
     }
 
+    public static boolean reorderQueuedResearch(MinecraftServer server, String teamId, ResourceLocation nodeId, int targetIndex) {
+        TeamResearchState state = getTeamState(server, teamId);
+        if (state == null) {
+            return false;
+        }
+        List<ResearchQueueEntry> queue = state.researchQueue();
+        if (queue.size() <= 2) {
+            return false;
+        }
+
+        int fromIndex = -1;
+        for (int i = 1; i < queue.size(); i++) {
+            if (nodeId.equals(queue.get(i).nodeId())) {
+                fromIndex = i;
+                break;
+            }
+        }
+        if (fromIndex < 1) {
+            return false;
+        }
+
+        int boundedTarget = Math.max(1, Math.min(targetIndex, queue.size() - 1));
+        if (boundedTarget == fromIndex) {
+            return false;
+        }
+
+        ResearchQueueEntry moved = queue.remove(fromIndex);
+        if (boundedTarget > fromIndex) {
+            boundedTarget--;
+        }
+        queue.add(boundedTarget, moved);
+        ResearchNetworkSavedData.get(server).setDirty();
+        return true;
+    }
+
     public static boolean setControllerTier(MinecraftServer server, String teamId, int controllerTier) {
         TeamResearchState state = ensureTeamState(server, teamId);
         int nextControllerTier = Math.max(0, controllerTier);

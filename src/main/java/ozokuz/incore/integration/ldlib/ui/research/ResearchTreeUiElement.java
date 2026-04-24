@@ -13,6 +13,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.data.TextWrap;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.GraphView;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.ProgressBar;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Selector;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
@@ -20,6 +21,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import dev.vfyjxf.taffy.style.AlignContent;
 import dev.vfyjxf.taffy.style.AlignItems;
 import dev.vfyjxf.taffy.style.FlexDirection;
+import dev.vfyjxf.taffy.style.FlexWrap;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -54,6 +56,10 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
     private static final int TEXT_MUTED = 0xFF8CA0B6;
     private static final int TEXT_WARN = 0xFFFFB47A;
     private static final int TEXT_OK = 0xFF97D8B6;
+    private static final int QUEUE_FILL = 0xCC1C2530;
+    private static final int QUEUE_FILL_ACTIVE = 0xCC223043;
+    private static final int QUEUE_PROGRESS_BG = 0xFF12181F;
+    private static final int QUEUE_PROGRESS_FILL = 0xFF5F9EDF;
     private static final int NODE_W = 110;
     private static final int NODE_H = 40;
     private static final int NODE_X_STEP = 148;
@@ -241,7 +247,27 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
         List<String> treeIds = snapshot.trees().stream().map(ResearchSnapshotSupport.TreeEntry::id).toList();
         selector.setCandidates(treeIds);
         selector.setSelected(selectedTreeId);
-        selector.setCandidateUIProvider(value -> label(Component.literal(treeLabel(value)), TEXT_PRIMARY, false));
+        selector.style(style -> {
+            style.backgroundTexture(RectTexture.of(0x00000000));
+            style.overlayTexture(new ColorBorderTexture(0, 0x00000000));
+        });
+        selector.selectorStyle(style -> {
+            style.focusOverlay(RectTexture.of(0x204B7397));
+            style.scrollerViewHeight(104f);
+        });
+        selector.display.style(style -> {
+            style.backgroundTexture(RectTexture.of(PANEL_FILL_ALT));
+            style.overlayTexture(new ColorBorderTexture(1, WINDOW_BORDER));
+        });
+        selector.buttonIcon.style(style -> style.overlayTexture(new ColorBorderTexture(0, 0x00000000)));
+        selector.dialog.style(style -> {
+            style.backgroundTexture(RectTexture.of(PANEL_FILL));
+            style.overlayTexture(new ColorBorderTexture(1, PANEL_BORDER));
+        });
+        selector.listView.style(style -> style.backgroundTexture(RectTexture.of(PANEL_FILL)));
+        selector.scrollerView.viewPort.style(style -> style.backgroundTexture(RectTexture.of(PANEL_FILL)));
+        selector.scrollerView.viewContainer.style(style -> style.backgroundTexture(RectTexture.of(PANEL_FILL)));
+        selector.setCandidateUIProvider(value -> selectorCandidate(treeLabel(value)));
         selector.setOnValueChanged(value -> {
             selectedTreeId = value == null ? "" : value;
             if (!nodesInSelectedTree().stream().map(ResearchSnapshotSupport.NodeEntry::id).toList().contains(selectedNodeId)) {
@@ -252,7 +278,7 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
         });
         selector.layout(layout -> {
             layout.widthPercent(100);
-            layout.height(18);
+            layout.height(22);
         });
         return selector;
     }
@@ -383,7 +409,7 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
     private UIElement queuePanel() {
         UIElement panel = surface(PANEL_FILL, PANEL_BORDER, 8)
                 .layout(layout -> {
-                    layout.flex(1);
+                    layout.flex(1.35f);
                     layout.widthPercent(100);
                     layout.minHeight(0);
                     layout.flexDirection(FlexDirection.COLUMN);
@@ -391,22 +417,52 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
                     layout.paddingAll(8);
                 });
         panel.addChild(sectionTitle(Component.translatable("screen.incore.research.queue")));
+        if (snapshot.researchQueue().isEmpty()) {
+            panel.addChild(smallLabel(Component.translatable("screen.incore.research.queue_empty"), TEXT_MUTED));
+            return panel;
+        }
+
+        panel.addChild(sectionTitle(Component.translatable("screen.incore.research.queue_current")));
+        panel.addChild(queueRow(snapshot.researchQueue().get(0), true));
+
+        UIElement queuedHeader = new UIElement().layout(layout -> {
+            layout.widthPercent(100);
+            layout.flexDirection(FlexDirection.ROW);
+            layout.alignItems(AlignItems.CENTER);
+            layout.justifyContent(AlignContent.SPACE_BETWEEN);
+        });
+        queuedHeader.addChildren(
+                sectionTitle(Component.translatable("screen.incore.research.queue_upcoming")),
+                smallLabel(Component.translatable("screen.incore.research.queue_reorder_hint"), TEXT_MUTED)
+        );
+        panel.addChild(queuedHeader);
 
         ScrollerView scroller = scroller();
-        if (snapshot.researchQueue().isEmpty()) {
-            scroller.addScrollViewChild(smallLabel(Component.literal("-"), TEXT_MUTED));
+        scroller.layout(layout -> {
+            layout.flex(1);
+            layout.widthPercent(100);
+            layout.minHeight(88);
+        });
+        scroller.viewContainer.layout(layout -> {
+            layout.widthPercent(100);
+            layout.flexDirection(FlexDirection.ROW);
+            layout.flexWrap(FlexWrap.WRAP);
+            layout.gapAll(6);
+        });
+        if (snapshot.researchQueue().size() == 1) {
+            scroller.addScrollViewChild(smallLabel(Component.translatable("screen.incore.research.queue_tail_empty"), TEXT_MUTED));
         } else {
-            for (ResearchSnapshotSupport.QueueEntry entry : snapshot.researchQueue()) {
-                scroller.addScrollViewChild(queueRow(entry));
+            for (int i = 1; i < snapshot.researchQueue().size(); i++) {
+                scroller.addScrollViewChild(queueSquare(snapshot.researchQueue().get(i), i));
             }
         }
         panel.addChild(scroller);
         return panel;
     }
 
-    private UIElement queueRow(ResearchSnapshotSupport.QueueEntry entry) {
+    private UIElement queueRow(ResearchSnapshotSupport.QueueEntry entry, boolean current) {
         ResearchSnapshotSupport.NodeEntry node = snapshot.nodeById().get(entry.nodeId());
-        UIElement row = surface(0xB9222E3B, PANEL_BORDER, 6)
+        UIElement row = surface(current ? QUEUE_FILL_ACTIVE : QUEUE_FILL, PANEL_BORDER, 6)
                 .layout(layout -> {
                     layout.widthPercent(100);
                     layout.flexDirection(FlexDirection.COLUMN);
@@ -422,8 +478,8 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
         });
         top.addChildren(
                 iconFor(node).layout(layout -> {
-                    layout.width(16);
-                    layout.height(16);
+                    layout.width(current ? 18 : 16);
+                    layout.height(current ? 18 : 16);
                 }),
                 smallLabel(Component.literal(node == null ? entry.nodeId() : node.name()), TEXT_PRIMARY).layout(layout -> layout.flex(1))
         );
@@ -446,10 +502,48 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
         row.addChildren(
                 top,
                 smallLabel(queueStatusLabel(entry), TEXT_SECONDARY),
+                queueProgressBar(entry),
                 smallLabel(Component.literal(overallProgress(entry) + "/" + overallRequired(entry)), TEXT_MUTED)
         );
         row.addEventListener(UIEvents.MOUSE_DOWN, event -> selectNode(entry.nodeId()));
         return row;
+    }
+
+    private UIElement queueSquare(ResearchSnapshotSupport.QueueEntry entry, int queueIndex) {
+        ResearchSnapshotSupport.NodeEntry node = snapshot.nodeById().get(entry.nodeId());
+        UIElement square = surface(QUEUE_FILL, PANEL_BORDER, 6)
+                .layout(layout -> {
+                    layout.width(58);
+                    layout.height(58);
+                    layout.flexDirection(FlexDirection.COLUMN);
+                    layout.alignItems(AlignItems.CENTER);
+                    layout.justifyContent(AlignContent.CENTER);
+                    layout.gapAll(4);
+                })
+                .style(style -> style.tooltips(
+                        Component.literal(node == null ? entry.nodeId() : node.name()),
+                        queueStatusLabel(entry),
+                        Component.translatable("screen.incore.research.queue_progress", overallProgress(entry), overallRequired(entry)),
+                        Component.translatable("screen.incore.research.queue_runs", entry.completedRuns(), entry.requiredRuns()),
+                        Component.translatable("screen.incore.research.queue_reorder_hint")
+                ));
+        square.addChildren(
+                iconFor(node).layout(layout -> {
+                    layout.width(18);
+                    layout.height(18);
+                }),
+                compactProgressBar(entry)
+        );
+        square.addEventListener(UIEvents.MOUSE_DOWN, event -> {
+            selectNode(entry.nodeId());
+            square.startDrag(new QueueDrag(entry.nodeId(), queueIndex), null);
+        });
+        square.addEventListener(UIEvents.DRAG_PERFORM, event -> {
+            if (event.dragHandler.draggingObject instanceof QueueDrag drag && drag.index() != queueIndex) {
+                PacketDistributor.sendToServer(new ResearchTreeReorderQueuePayload(drag.nodeId(), queueIndex));
+            }
+        });
+        return square;
     }
 
     private UIElement graphPanel() {
@@ -767,6 +861,10 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
         return (entry.completedRuns() * Math.max(1, entry.runTickRequired())) + Math.max(0, entry.runTickProgress());
     }
 
+    private static float progressRatio(ResearchSnapshotSupport.QueueEntry entry) {
+        return Math.min(1f, Math.max(0f, overallProgress(entry) / (float) overallRequired(entry)));
+    }
+
     private static Component queueStatusLabel(ResearchSnapshotSupport.QueueEntry entry) {
         String raw = entry.status();
         if (raw == null || raw.isBlank()) {
@@ -790,6 +888,18 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
         return Component.literal(builder.toString());
     }
 
+    private static UIElement selectorCandidate(String name) {
+        return surface(PANEL_FILL_ALT, PANEL_BORDER, 0)
+                .layout(layout -> {
+                    layout.widthPercent(100);
+                    layout.minHeight(18);
+                    layout.alignItems(AlignItems.CENTER);
+                    layout.paddingHorizontal(6);
+                    layout.paddingVertical(5);
+                })
+                .addChild(label(Component.literal(name), TEXT_PRIMARY, false));
+    }
+
     private static UIElement surface(int fill, int border, int padding) {
         return new UIElement()
                 .style(style -> {
@@ -797,6 +907,32 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
                     style.overlayTexture(new ColorBorderTexture(1, border));
                 })
                 .layout(layout -> layout.paddingAll(padding));
+    }
+
+    private static UIElement queueProgressBar(ResearchSnapshotSupport.QueueEntry entry) {
+        ProgressBar bar = new ProgressBar().setRange(0f, 1f);
+        bar.setProgress(progressRatio(entry));
+        bar.getLayout().widthPercent(100);
+        bar.getLayout().height(5);
+        bar.barContainer.style(style -> style.backgroundTexture(RectTexture.of(QUEUE_PROGRESS_BG)));
+        bar.bar.style(style -> style.backgroundTexture(RectTexture.of(QUEUE_PROGRESS_FILL)));
+        return bar;
+    }
+
+    private static UIElement compactProgressBar(ResearchSnapshotSupport.QueueEntry entry) {
+        UIElement root = new UIElement()
+                .layout(layout -> {
+                    layout.widthPercent(100);
+                    layout.height(4);
+                })
+                .style(style -> style.backgroundTexture(RectTexture.of(QUEUE_PROGRESS_BG)));
+        root.addChild(new UIElement()
+                .layout(layout -> {
+                    layout.widthPercent(progressRatio(entry) * 100f);
+                    layout.heightPercent(100);
+                })
+                .style(style -> style.backgroundTexture(RectTexture.of(QUEUE_PROGRESS_FILL))));
+        return root;
     }
 
     private static void addConnection(GraphView graph, int[] sourcePos, int[] targetPos) {
@@ -920,5 +1056,8 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
             return value == null ? "" : value;
         }
         return value.substring(0, Math.max(0, max - 1)) + "…";
+    }
+
+    private record QueueDrag(String nodeId, int index) {
     }
 }
