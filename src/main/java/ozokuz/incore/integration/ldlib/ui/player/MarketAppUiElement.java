@@ -331,27 +331,29 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
         });
 
         UIElement meta = new UIElement().layout(layout -> {
-            layout.flex(1);
+            layout.width(260);
             layout.flexDirection(FlexDirection.COLUMN);
             layout.gapAll(2);
         });
+        UIElement currentRow = new UIElement().layout(layout -> {
+            layout.flexDirection(FlexDirection.ROW);
+            layout.alignItems(AlignItems.CENTER);
+            layout.justifyContent(AlignContent.START);
+            layout.gapAll(2);
+        });
+        currentRow.addChildren(
+                compactLabeledSpurLine(Component.literal("Current:"), selected.currentPriceSpur(), UIScreenTheme.MarketShop.TEXT_PRIMARY),
+                inlineText(dayChangeLabel(selected), dayChangeColor(selected.dayChangePercent()))
+        );
         meta.addChildren(
                 textLine(Component.literal(selected.displayName()), UIScreenTheme.MarketShop.ITEM_NAME_TEXT),
-                labeledSpurLine(Component.literal("Current:"), selected.currentPriceSpur(), UIScreenTheme.MarketShop.TEXT_PRIMARY),
+                currentRow,
                 labeledSpurLine(Component.literal("Base:"), selected.basePriceSpur(), UIScreenTheme.MarketShop.TEXT_NEUTRAL),
                 textLine(Component.translatable("screen.incore.market.demand", formatDemand(selected.demandIndex())), UIScreenTheme.MarketShop.TEXT_NEUTRAL),
                 textLine(ownershipLabel(selected), UIScreenTheme.MarketShop.TEXT_MUTED)
         );
 
-        UIElement delta = new UIElement().layout(layout -> {
-            layout.width(136);
-            layout.flexDirection(FlexDirection.COLUMN);
-            layout.alignItems(AlignItems.START);
-            layout.justifyContent(AlignContent.START);
-        });
-        delta.addChild(inlineText(dayChangeLabel(selected), dayChangeColor(selected.dayChangePercent())));
-
-        panel.addChildren(iconBox(selected.itemId(), 16), meta, delta);
+        panel.addChildren(iconBox(selected.itemId(), 16), meta, new UIElement().layout(layout -> layout.flex(1)));
         return panel;
     }
 
@@ -682,6 +684,21 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
             layout.widthPercent(100);
             layout.flexDirection(FlexDirection.ROW);
             layout.alignItems(AlignItems.CENTER);
+            layout.gapAll(4);
+        });
+        row.addChildren(
+                inlineText(label, color),
+                iconTextureBox(spurStack(), 12),
+                inlineText(Component.literal(Integer.toString(amount)), color)
+        );
+        return row;
+    }
+
+    private static UIElement compactLabeledSpurLine(Component label, int amount, int color) {
+        UIElement row = new UIElement().layout(layout -> {
+            layout.flexDirection(FlexDirection.ROW);
+            layout.alignItems(AlignItems.CENTER);
+            layout.justifyContent(AlignContent.START);
             layout.gapAll(4);
         });
         row.addChildren(
