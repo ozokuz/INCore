@@ -5,20 +5,17 @@ import ozokuz.incore.features.roguelike.RoguelikeService;
 import ozokuz.incore.features.roguelike.data.DungeonModifierManager;
 import ozokuz.incore.features.roguelike.data.DungeonObjectiveManager;
 import ozokuz.incore.features.roguelike.data.DungeonThemeManager;
+import net.neoforged.neoforge.items.wrapper.InvWrapper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.Container;
-import net.minecraft.world.MenuProvider;
-import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
@@ -30,7 +27,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-public class DungeonCrystalModificationStationBlockEntity extends BlockEntity implements MenuProvider, Container {
+public class DungeonCrystalModificationStationBlockEntity extends BlockEntity implements Container {
     public static final int INPUT_SLOT = 0;
     public static final int THEME_SLOT = 1;
     public static final int OBJECTIVE_SLOT = 2;
@@ -40,6 +37,7 @@ public class DungeonCrystalModificationStationBlockEntity extends BlockEntity im
     public static final int SLOT_COUNT = OUTPUT_SLOT + 1;
 
     private final NonNullList<ItemStack> items = NonNullList.withSize(SLOT_COUNT, ItemStack.EMPTY);
+    private final InvWrapper itemHandler = new InvWrapper(this);
     private boolean validPreview;
     private boolean updatingOutput;
 
@@ -49,6 +47,10 @@ public class DungeonCrystalModificationStationBlockEntity extends BlockEntity im
 
     public boolean validPreview() {
         return validPreview;
+    }
+
+    public InvWrapper itemHandler() {
+        return itemHandler;
     }
 
     public List<ItemStack> inputContents() {
@@ -175,17 +177,6 @@ public class DungeonCrystalModificationStationBlockEntity extends BlockEntity im
             list.add(row);
         }
         tag.put("items", list);
-    }
-
-    @Override
-    public @NotNull Component getDisplayName() {
-        return Component.translatable("block.incore.dungeon_crystal_modification_station");
-    }
-
-    @Override
-    public @Nullable AbstractContainerMenu createMenu(int containerId, @NotNull Inventory inventory, @NotNull Player player) {
-        refreshPreview();
-        return new DungeonCrystalModificationStationMenu(containerId, inventory, this);
     }
 
     @Override

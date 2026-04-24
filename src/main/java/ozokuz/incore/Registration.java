@@ -123,7 +123,6 @@ import ozokuz.incore.features.roguelike.content.DungeonCompletionCrateItem;
 import ozokuz.incore.features.roguelike.content.DungeonCrystalItem;
 import ozokuz.incore.features.roguelike.content.DungeonCrystalModificationStationBlock;
 import ozokuz.incore.features.roguelike.content.DungeonCrystalModificationStationBlockEntity;
-import ozokuz.incore.features.roguelike.content.DungeonCrystalModificationStationMenu;
 import ozokuz.incore.features.roguelike.content.DungeonObjectiveAltarBlock;
 import ozokuz.incore.features.roguelike.content.DungeonReturnPortalBlock;
 import ozokuz.incore.features.roguelike.content.DungeonScavengerTokenItem;
@@ -131,7 +130,6 @@ import ozokuz.incore.features.roguelike.content.EmptyDungeonCrystalItem;
 import ozokuz.incore.features.roguelike.content.LockedRecoveryStrongboxBlock;
 import ozokuz.incore.features.roguelike.content.LockedRecoveryStrongboxBlockEntity;
 import ozokuz.incore.features.roguelike.content.LockedRecoveryStrongboxItem;
-import ozokuz.incore.features.roguelike.content.MeCrystalAutomationTerminalMenu;
 import ozokuz.incore.features.roguelike.content.MeCrystalAutomationTerminalPart;
 import ozokuz.incore.features.roguelike.content.RecoveryStrongboxKeyItem;
 import ozokuz.incore.features.roguelike.content.RoguelikePortalBlock;
@@ -594,32 +592,9 @@ public class Registration {
             "dungeon_crystal_modification_station",
             () -> BlockEntityType.Builder.of(DungeonCrystalModificationStationBlockEntity::new, DUNGEON_CRYSTAL_MODIFICATION_STATION_BLOCK.get()).build(null)
     );
-    public static final Supplier<MenuType<DungeonCrystalModificationStationMenu>> DUNGEON_CRYSTAL_MODIFICATION_STATION_MENU = MENU_TYPES.register(
-            "dungeon_crystal_modification_station",
-            () -> IMenuTypeExtension.create((id, inv, data) -> new DungeonCrystalModificationStationMenu(
-                    id,
-                    inv,
-                    (DungeonCrystalModificationStationBlockEntity) inv.player.level().getBlockEntity(data.readBlockPos())
-            ))
-    );
     public static final DeferredItem<BlockItem> DUNGEON_CRYSTAL_MODIFICATION_STATION_BLOCK_ITEM = ITEMS.registerSimpleBlockItem("dungeon_crystal_modification_station", DUNGEON_CRYSTAL_MODIFICATION_STATION_BLOCK);
     public static final DeferredItem<PartItem<MeCrystalAutomationTerminalPart>> ME_CRYSTAL_AUTOMATION_TERMINAL_ITEM =
             registerPartItem("me_crystal_automation_terminal", MeCrystalAutomationTerminalPart.class, MeCrystalAutomationTerminalPart::new);
-    public static final Supplier<MenuType<MeCrystalAutomationTerminalMenu>> ME_CRYSTAL_AUTOMATION_TERMINAL_MENU = MENU_TYPES.register(
-            "me_crystal_automation_terminal",
-            () -> IMenuTypeExtension.create((id, inv, data) -> {
-                var hostPos = data.readBlockPos();
-                var side = net.minecraft.core.Direction.from3DDataValue(data.readByte());
-                var resolvedPart = MeCrystalAutomationTerminalPart.resolve(inv.player.level(), hostPos, side);
-                return new MeCrystalAutomationTerminalMenu(
-                        id,
-                        inv,
-                        hostPos,
-                        side,
-                        resolvedPart
-                );
-            })
-    );
     public static final DeferredBlock<Block> DUNGEON_OBJECTIVE_ALTAR_BLOCK = BLOCKS.register("dungeon_objective_altar", DungeonObjectiveAltarBlock::new);
     public static final DeferredItem<BlockItem> DUNGEON_OBJECTIVE_ALTAR_BLOCK_ITEM = ITEMS.registerSimpleBlockItem("dungeon_objective_altar", DUNGEON_OBJECTIVE_ALTAR_BLOCK);
     public static final DeferredBlock<Block> LOCKED_RECOVERY_STRONGBOX_BLOCK = BLOCKS.register("locked_recovery_strongbox", () -> new LockedRecoveryStrongboxBlock());

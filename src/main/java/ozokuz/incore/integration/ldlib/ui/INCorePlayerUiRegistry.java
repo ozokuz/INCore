@@ -3,6 +3,7 @@ package ozokuz.incore.integration.ldlib.ui;
 import com.lowdragmc.lowdraglib2.gui.factory.PlayerUIMenuType;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import ozokuz.incore.integration.ldlib.ui.roguelike.MeCrystalAutomationTerminalUiHolder;
 import ozokuz.incore.integration.ldlib.ui.player.PlayerStatusRouteUiHolder;
 
 public final class INCorePlayerUiRegistry {
@@ -28,6 +29,7 @@ public final class INCorePlayerUiRegistry {
         register(INCoreUiIds.GACHA_APP, ignored -> new PlayerStatusRouteUiHolder());
         register(INCoreUiIds.GACHA_INFO, ignored -> new PlayerStatusRouteUiHolder());
         register(INCoreUiIds.GACHA_GUARANTEED_SELECTION, ignored -> new PlayerStatusRouteUiHolder());
+        register(INCoreUiIds.ME_CRYSTAL_AUTOMATION_TERMINAL, ignored -> new MeCrystalAutomationTerminalUiHolder());
 
         initialized = true;
     }

@@ -1,12 +1,15 @@
 package ozokuz.incore.features.roguelike.content;
 
 import com.mojang.serialization.MapCodec;
+import com.lowdragmc.lowdraglib2.gui.factory.BlockUIMenuType;
+import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
+import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
-import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -19,8 +22,10 @@ import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import ozokuz.incore.integration.ldlib.ui.INCoreLdLibUiScaffold;
+import ozokuz.incore.integration.ldlib.ui.roguelike.DungeonCrystalModificationStationUi;
 
-public class DungeonCrystalModificationStationBlock extends BaseEntityBlock {
+public class DungeonCrystalModificationStationBlock extends BaseEntityBlock implements BlockUIMenuType.BlockUI {
     public static final MapCodec<DungeonCrystalModificationStationBlock> CODEC = simpleCodec(DungeonCrystalModificationStationBlock::new);
 
     public DungeonCrystalModificationStationBlock() {
@@ -63,9 +68,8 @@ public class DungeonCrystalModificationStationBlock extends BaseEntityBlock {
             return ItemInteractionResult.SUCCESS;
         }
 
-        BlockEntity be = level.getBlockEntity(pos);
-        if (be instanceof MenuProvider provider && player instanceof ServerPlayer serverPlayer) {
-            serverPlayer.openMenu(provider, pos);
+        if (player instanceof ServerPlayer serverPlayer) {
+            BlockUIMenuType.openUI(serverPlayer, pos);
         }
         return ItemInteractionResult.SUCCESS;
     }
@@ -76,11 +80,25 @@ public class DungeonCrystalModificationStationBlock extends BaseEntityBlock {
             return InteractionResult.SUCCESS;
         }
 
-        BlockEntity be = level.getBlockEntity(pos);
-        if (be instanceof MenuProvider provider && player instanceof ServerPlayer serverPlayer) {
-            serverPlayer.openMenu(provider, pos);
+        if (player instanceof ServerPlayer serverPlayer) {
+            BlockUIMenuType.openUI(serverPlayer, pos);
         }
         return InteractionResult.CONSUME;
+    }
+
+    @Override
+    public ModularUI createUI(BlockUIMenuType.BlockUIHolder holder) {
+        BlockEntity blockEntity = holder.player.level().getBlockEntity(holder.pos);
+        if (!(blockEntity instanceof DungeonCrystalModificationStationBlockEntity station)) {
+            UIElement root = new UIElement().layout(layout -> {
+                layout.widthPercent(100);
+                layout.heightPercent(100);
+                layout.paddingAll(12);
+            }).addChild(INCoreLdLibUiScaffold.wrappedLabel(Component.translatable("screen.incore.me_crystal_automation_terminal.unavailable")));
+            return INCoreLdLibUiScaffold.build(holder.player, root);
+        }
+        station.refreshPreview();
+        return INCoreLdLibUiScaffold.build(holder.player, DungeonCrystalModificationStationUi.create(holder.player, station));
     }
 
     @Override

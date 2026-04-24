@@ -23,14 +23,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.SimpleMenuProvider;
-import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import ozokuz.incore.features.roguelike.state.RoguelikeSavedData;
 
@@ -38,6 +34,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import ozokuz.incore.integration.ldlib.ui.INCorePlayerUiNavigator;
+import ozokuz.incore.integration.ldlib.ui.INCoreUiIds;
+import ozokuz.incore.integration.ldlib.ui.MeCrystalAutomationTerminalRouteContext;
 
 public class MeCrystalAutomationTerminalPart extends AbstractDisplayPart implements IGridTickable {
     public static final int STATUS_NO_LINK = 0;
@@ -93,12 +92,10 @@ public class MeCrystalAutomationTerminalPart extends AbstractDisplayPart impleme
             return true;
         }
 
-        serverPlayer.openMenu(
-                new SimpleMenuProvider(this::createMenu, getPartItem().asItem().getDescription()),
-                buffer -> {
-                    buffer.writeBlockPos(hostPos());
-                    buffer.writeByte(getSide().get3DDataValue());
-                }
+        INCorePlayerUiNavigator.openRoot(
+                serverPlayer,
+                INCoreUiIds.ME_CRYSTAL_AUTOMATION_TERMINAL,
+                new MeCrystalAutomationTerminalRouteContext(hostPos(), getSide())
         );
         return true;
     }
@@ -464,10 +461,6 @@ public class MeCrystalAutomationTerminalPart extends AbstractDisplayPart impleme
 
     private static @Nullable BlockPos readNullablePos(RegistryFriendlyByteBuf data) {
         return data.readBoolean() ? data.readBlockPos() : null;
-    }
-
-    private @NotNull AbstractContainerMenu createMenu(int containerId, @NotNull Inventory inventory, @NotNull Player player) {
-        return new MeCrystalAutomationTerminalMenu(containerId, inventory, hostPos(), getSide(), this);
     }
 
     public enum BindResult {

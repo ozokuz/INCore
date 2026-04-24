@@ -3,8 +3,6 @@ package ozokuz.incore.client;
 import ozokuz.incore.INCore;
 import ozokuz.incore.Registration;
 import ozokuz.incore.client.features.roguelike.DungeonAltarRenderer;
-import ozokuz.incore.client.features.roguelike.DungeonCrystalModificationStationScreen;
-import ozokuz.incore.client.features.roguelike.MeCrystalAutomationTerminalScreen;
 import ozokuz.incore.client.features.roguelike.RoguelikePortalRenderer;
 import ozokuz.incore.client.features.roguelike.RoguelikeMinimapHudFeature;
 import ozokuz.incore.client.features.party.PartyHudFeature;
@@ -96,8 +94,6 @@ public class INCoreClient {
         event.register(Registration.MARKET_TERMINAL_ME_CARD_MENU.get(), MarketTerminalMeCardScreen::new);
         event.register(Registration.SHIPMENT_TERMINAL_MENU.get(), ShipmentTerminalScreen::new);
         event.register(Registration.MARKET_AUTOTRADER_MENU.get(), MarketAutoTraderScreen::new);
-        event.register(Registration.DUNGEON_CRYSTAL_MODIFICATION_STATION_MENU.get(), DungeonCrystalModificationStationScreen::new);
-        event.register(Registration.ME_CRYSTAL_AUTOMATION_TERMINAL_MENU.get(), MeCrystalAutomationTerminalScreen::new);
         event.register(Registration.CRUDE_RESEARCH_STATION_MENU.get(), CrudeResearchStationScreen::new);
         event.register(Registration.LOGIC_HOUSING_MENU.get(), LogicHousingScreen::new);
         event.register(Registration.RESEARCH_DRIVE_MENU.get(), ResearchDriveScreen::new);

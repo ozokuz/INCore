@@ -19,6 +19,7 @@ public final class INCoreUiIds {
     public static final ResourceLocation GACHA_APP = id("gacha");
     public static final ResourceLocation GACHA_INFO = id("gacha_info");
     public static final ResourceLocation GACHA_GUARANTEED_SELECTION = id("gacha_guaranteed_selection");
+    public static final ResourceLocation ME_CRYSTAL_AUTOMATION_TERMINAL = id("me_crystal_automation_terminal");
 
     public static final Set<ResourceLocation> ALL_PLAYER_UI_IDS = Set.of(
             PLAYER_STATUS,
@@ -34,7 +35,8 @@ public final class INCoreUiIds {
             SHOP_APP,
             GACHA_APP,
             GACHA_INFO,
-            GACHA_GUARANTEED_SELECTION
+            GACHA_GUARANTEED_SELECTION,
+            ME_CRYSTAL_AUTOMATION_TERMINAL
     );
 
     private INCoreUiIds() {

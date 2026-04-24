@@ -249,6 +249,8 @@
   "screen.incore.me_crystal_automation_terminal.entry.pending": "Pending craft / delivery",
   "screen.incore.me_crystal_automation_terminal.entry.craftable": "Craftable on network",
   "screen.incore.me_crystal_automation_terminal.entry.missing": "Missing: %s",
+  "screen.incore.me_crystal_automation_terminal.requirements.empty": "No pending altar requirements.",
+  "screen.incore.me_crystal_automation_terminal.unavailable": "Terminal target is unavailable.",
   "screen.incore.common.status": "Status",
   "screen.incore.player_status.open_dungeon_settings": "Dungeon Death Rules",
   "screen.incore.dungeon_difficulty.title": "Dungeon Death Rules",
