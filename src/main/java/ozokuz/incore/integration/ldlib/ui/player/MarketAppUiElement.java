@@ -17,6 +17,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext;
 import dev.vfyjxf.taffy.style.AlignContent;
 import dev.vfyjxf.taffy.style.AlignItems;
 import dev.vfyjxf.taffy.style.FlexDirection;
+import dev.vfyjxf.taffy.style.TaffyPosition;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -184,7 +185,15 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
                             layout.widthPercent(100);
                             layout.heightPercent(100);
                         }),
-                        modalMode == ModalMode.NONE ? new UIElement().setDisplay(false) : createModalOverlay()
+                        modalMode == ModalMode.NONE
+                                ? new UIElement().setDisplay(false)
+                                : createModalOverlay().layout(layout -> {
+                                    layout.positionType(TaffyPosition.ABSOLUTE);
+                                    layout.left(0);
+                                    layout.top(0);
+                                    layout.right(0);
+                                    layout.bottom(0);
+                                })
                 );
     }
 
