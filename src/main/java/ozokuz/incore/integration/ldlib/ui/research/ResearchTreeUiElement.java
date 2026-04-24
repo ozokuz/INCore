@@ -147,27 +147,10 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
                 });
 
         window.addChildren(
-                header(),
                 content(),
                 footer()
         );
         return window;
-    }
-
-    private UIElement header() {
-        UIElement row = new UIElement().layout(layout -> {
-            layout.widthPercent(100);
-            layout.flexDirection(FlexDirection.ROW);
-            layout.alignItems(AlignItems.CENTER);
-            layout.justifyContent(AlignContent.SPACE_BETWEEN);
-            layout.gapAll(8);
-        });
-
-        Label title = label(Component.translatable("screen.incore.research.title"), TEXT_PRIMARY, true);
-        title.layout(layout -> layout.flex(1));
-
-        row.addChild(title);
-        return row;
     }
 
     private UIElement footer() {
@@ -356,6 +339,7 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
         UIElement panel = surface(PANEL_FILL, PANEL_BORDER, 8)
                 .layout(layout -> {
                     layout.widthPercent(100);
+                    layout.flexBasis(92);
                     layout.flexDirection(FlexDirection.COLUMN);
                     layout.gapAll(6);
                     layout.paddingAll(8);
@@ -389,7 +373,7 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
     private UIElement selectedResearchPanel() {
         UIElement panel = surface(PANEL_FILL, PANEL_BORDER, 8)
                 .layout(layout -> {
-                    layout.flex(1);
+                    layout.flex(0.9f);
                     layout.heightPercent(100);
                     layout.minWidth(0);
                     layout.minHeight(0);
@@ -411,7 +395,7 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
     private UIElement researchListPanel() {
         UIElement panel = surface(PANEL_FILL, PANEL_BORDER, 8)
                 .layout(layout -> {
-                    layout.flex(1);
+                    layout.flex(1.1f);
                     layout.heightPercent(100);
                     layout.minWidth(0);
                     layout.minHeight(0);
@@ -707,22 +691,14 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
             return;
         }
         statusPanelContent.clearAllChildren();
-        ResearchSnapshotSupport.QueueEntry current = snapshot.researchQueue().isEmpty() ? null : snapshot.researchQueue().get(0);
-        if (current == null) {
-            statusPanelContent.addChildren(
-                    smallLabel(Component.translatable("screen.incore.research.queue_empty"), TEXT_MUTED),
-                    smallLabel(Component.translatable("screen.incore.research.network_status.ok"), snapshot.stationNetworkValid() ? TEXT_OK : TEXT_WARN)
-            );
-            return;
-        }
-        ResearchSnapshotSupport.NodeEntry node = snapshot.nodeById().get(current.nodeId());
         statusPanelContent.addChildren(
-                label(Component.literal(node == null ? current.nodeId() : node.name()), TEXT_PRIMARY, false),
-                smallLabel(queueStatusLabel(current), TEXT_SECONDARY),
-                queueProgressBar(current),
-                smallLabel(Component.translatable("screen.incore.research.queue_progress", overallProgress(current), overallRequired(current)), TEXT_MUTED),
+                smallLabel(Component.translatable("screen.incore.research.controller_tier", snapshot.controllerTier()), TEXT_SECONDARY),
+                smallLabel(Component.translatable("screen.incore.research.station_networks", snapshot.stationNetworkCount(), snapshot.activeStationCount(), snapshot.linkedStationCount()), snapshot.stationNetworkValid() ? TEXT_SECONDARY : TEXT_WARN),
                 smallLabel(Component.translatable(snapshot.stationNetworkValid() ? "screen.incore.research.network_status.ok" : "screen.incore.research.network_status.conflict"), snapshot.stationNetworkValid() ? TEXT_OK : TEXT_WARN)
         );
+        if (!snapshot.stationNetworkWarning().isBlank()) {
+            statusPanelContent.addChild(smallLabel(Component.translatable(snapshot.stationNetworkWarning()), TEXT_WARN));
+        }
     }
 
     private void populateSelectedResearchPanel() {
@@ -831,11 +807,11 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
         float centerX = pos[0] + (NODE_W / 2f);
         float centerY = pos[1] + (NODE_H / 2f);
         graphView.fit(
-                centerX - 160f,
-                centerY - 110f,
-                centerX + 160f,
-                centerY + 110f,
-                0.9f
+                centerX - 280f,
+                centerY - 170f,
+                centerX + 280f,
+                centerY + 170f,
+                1.05f
         );
     }
 
@@ -1010,6 +986,7 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
         bar.setProgress(progressRatio(entry));
         bar.getLayout().widthPercent(100);
         bar.getLayout().height(5);
+        bar.label.setDisplay(false);
         bar.barContainer.style(style -> style.backgroundTexture(RectTexture.of(QUEUE_PROGRESS_BG)));
         bar.bar.style(style -> style.backgroundTexture(RectTexture.of(QUEUE_PROGRESS_FILL)));
         return bar;
