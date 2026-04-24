@@ -407,7 +407,7 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
 
         UIElement modal = panel(MODAL_PANEL);
         modal.layout(layout -> {
-            layout.width(640);
+            layout.width(500);
             layout.flexDirection(FlexDirection.COLUMN);
             layout.paddingAll(0);
             layout.gapAll(0);
@@ -480,7 +480,7 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
 
     private UIElement modalValueColumn(Component title, UIElement value) {
         UIElement column = new UIElement().layout(layout -> {
-            layout.width(170);
+            layout.width(128);
             layout.flexDirection(FlexDirection.COLUMN);
             layout.alignItems(AlignItems.CENTER);
             layout.justifyContent(AlignContent.CENTER);
@@ -527,10 +527,22 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
                 .style(style -> style.backgroundTexture(RectTexture.of(0xCC171C23)));
 
         section.addChildren(
-                tradeSummary(selected),
+                modalSummaryRow(selected),
                 modalButtons(selected)
         );
         return section;
+    }
+
+    private UIElement modalSummaryRow(MarketService.ItemView selected) {
+        UIElement row = new UIElement().layout(layout -> {
+            layout.widthPercent(100);
+            layout.flexDirection(FlexDirection.ROW);
+            layout.alignItems(AlignItems.CENTER);
+            layout.justifyContent(AlignContent.SPACE_BETWEEN);
+            layout.gapAll(14);
+        });
+        row.addChildren(tradeSummary(selected), quantityControls(selected));
+        return row;
     }
 
     private UIElement quantityControls(MarketService.ItemView selected) {
@@ -599,9 +611,9 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
         }
 
         UIElement column = new UIElement().layout(layout -> {
-            layout.widthPercent(100);
+            layout.flex(1);
             layout.flexDirection(FlexDirection.COLUMN);
-            layout.alignItems(AlignItems.CENTER);
+            layout.alignItems(AlignItems.START);
             layout.gapAll(3);
         });
         for (int index = 0; index < lines.size(); index++) {
@@ -611,7 +623,7 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
                         ? UIScreenTheme.MarketShop.TEXT_NEGATIVE
                         : UIScreenTheme.MarketShop.TEXT_POSITIVE;
             }
-            column.addChild(centeredTextLine(lines.get(index), color));
+            column.addChild(textLine(lines.get(index), color));
         }
         return column;
     }
@@ -654,11 +666,11 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
         UIElement actionButtons = new UIElement().layout(layout -> {
             layout.flexDirection(FlexDirection.ROW);
             layout.alignItems(AlignItems.CENTER);
-            layout.gapAll(10);
+            layout.justifyContent(AlignContent.END);
         });
-        actionButtons.addChildren(cancel, confirm);
+        actionButtons.addChild(confirm);
 
-        row.addChildren(quantityControls(selected), actionButtons);
+        row.addChildren(cancel, actionButtons);
         return row;
     }
 
