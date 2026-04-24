@@ -193,15 +193,20 @@ public class INCoreClient {
 
     private void onScreenKeyPressed(ScreenEvent.KeyPressed.Pre event) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (event.getKeyCode() != GLFW.GLFW_KEY_ESCAPE
-                && !minecraft.options.keyInventory.matches(event.getKeyCode(), event.getScanCode())) {
+        boolean isEscape = event.getKeyCode() == GLFW.GLFW_KEY_ESCAPE;
+        boolean isInventoryKey = minecraft.options.keyInventory.matches(event.getKeyCode(), event.getScanCode());
+        if (!isEscape && !isInventoryKey) {
             return;
         }
         if (!(event.getScreen() instanceof ModularUIContainerScreen screen)) {
             return;
         }
-        if (!(screen.getMenu().uiHolder instanceof PlayerStatusRouteUiHolder routeHolder)
-                && !isResearchTreeUiOpen(minecraft)) {
+        boolean isPlayerStatusRoute = screen.getMenu().uiHolder instanceof PlayerStatusRouteUiHolder;
+        boolean isResearchTree = isResearchTreeUiOpen(minecraft);
+        if (!isPlayerStatusRoute && !isResearchTree) {
+            return;
+        }
+        if (isResearchTree && !isEscape) {
             return;
         }
         if (screen.getMenu().uiHolder instanceof PlayerStatusRouteUiHolder routeHolder

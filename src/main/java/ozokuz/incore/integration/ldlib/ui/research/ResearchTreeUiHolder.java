@@ -14,7 +14,8 @@ public final class ResearchTreeUiHolder implements PlayerUIMenuType.PlayerUIHold
     public ModularUI createUI(Player player) {
         ResearchTreeUiElement view = new ResearchTreeUiElement();
         view.bind(DataBindingBuilder.stringS2C(() -> screenDataJson(player)).build());
-        return INCoreLdLibUiScaffold.build(player, view);
+        return INCoreLdLibUiScaffold.build(player, view)
+                .shouldCloseOnKeyInventory(false);
     }
 
     private static String screenDataJson(Player player) {
