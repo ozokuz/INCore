@@ -574,6 +574,7 @@
   "screen.incore.research.queue_progress": "Progress: %s / %s",
   "screen.incore.research.queue_runs": "Runs: %s / %s",
   "screen.incore.research.list": "Research List",
+  "screen.incore.research.selected_research": "Selected Research",
   "screen.incore.research.graph": "Research Graph",
   "screen.incore.research.search": "Search research",
   "screen.incore.research.filter.all": "All",
