@@ -447,7 +447,7 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
                                 ? "screen.incore.market.confirm_buy.title"
                                 : "screen.incore.market.confirm_sell.title"
                 ), UIScreenTheme.MarketShop.TITLE_TEXT),
-                centeredTextLine(Component.literal(selected.displayName() + " x" + quantity), UIScreenTheme.MarketShop.ITEM_NAME_TEXT),
+                centeredTextLine(Component.literal(selected.displayName()), UIScreenTheme.MarketShop.ITEM_NAME_TEXT),
                 modalExchangeRow(selected, totalSpur, totalItems),
                 modalExchangeBadges(selected, totalItems)
         );
@@ -501,8 +501,17 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
         });
 
         if (modalMode == ModalMode.BUY) {
-            row.addChildren(
+            UIElement leftColumn = new UIElement().layout(layout -> {
+                layout.flexDirection(FlexDirection.COLUMN);
+                layout.alignItems(AlignItems.CENTER);
+                layout.gapAll(6);
+            });
+            leftColumn.addChildren(
                     modalStatChip(Component.literal("Balance: " + data.balanceSpur())),
+                    modalStatChip(Component.literal("After: " + (data.balanceSpur() - quantity * selected.currentPriceSpur())))
+            );
+            row.addChildren(
+                    leftColumn,
                     modalStatChip(Component.literal("Receive: x" + totalItems))
             );
         } else {
@@ -527,22 +536,10 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
                 .style(style -> style.backgroundTexture(RectTexture.of(0xCC171C23)));
 
         section.addChildren(
-                modalSummaryRow(selected),
+                centeredRow(quantityControls(selected)),
                 modalButtons(selected)
         );
         return section;
-    }
-
-    private UIElement modalSummaryRow(MarketService.ItemView selected) {
-        UIElement row = new UIElement().layout(layout -> {
-            layout.widthPercent(100);
-            layout.flexDirection(FlexDirection.ROW);
-            layout.alignItems(AlignItems.CENTER);
-            layout.justifyContent(AlignContent.SPACE_BETWEEN);
-            layout.gapAll(14);
-        });
-        row.addChildren(tradeSummary(selected), quantityControls(selected));
-        return row;
     }
 
     private UIElement quantityControls(MarketService.ItemView selected) {
@@ -589,43 +586,6 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
                 max
         );
         return row;
-    }
-
-    private UIElement tradeSummary(MarketService.ItemView selected) {
-        List<Component> lines = new ArrayList<>();
-        int unitPrice = selected.currentPriceSpur();
-        int totalCost = (int) Math.min(Integer.MAX_VALUE, (long) unitPrice * quantity);
-        MarketService.SaleQuote saleQuote = MarketService.quoteSale(unitPrice, quantity);
-        int ownedItems = data.ae2Linked() ? selected.availableCount() : selected.inventoryCount();
-        int stackUnitSize = stackUnitSize(selected.itemId());
-
-        if (modalMode == ModalMode.BUY) {
-            lines.add(Component.translatable("screen.incore.market.confirm.balance", data.balanceSpur()));
-            lines.add(Component.translatable("screen.incore.market.confirm.receive_items", quantity * stackUnitSize));
-            lines.add(Component.translatable("screen.incore.market.confirm.after_spur", data.balanceSpur() - totalCost));
-        } else {
-            String sourceKey = data.ae2Linked() ? "screen.incore.market.confirm.available_items" : "screen.incore.market.confirm.owned_items";
-            lines.add(Component.translatable(sourceKey, ownedItems));
-            lines.add(Component.translatable("screen.incore.market.confirm.receive_spur", saleQuote.netPayoutSpur()));
-            lines.add(Component.translatable("screen.incore.market.confirm.tax", saleQuote.taxSpur()));
-        }
-
-        UIElement column = new UIElement().layout(layout -> {
-            layout.flex(1);
-            layout.flexDirection(FlexDirection.COLUMN);
-            layout.alignItems(AlignItems.START);
-            layout.gapAll(3);
-        });
-        for (int index = 0; index < lines.size(); index++) {
-            int color = UIScreenTheme.MarketShop.TEXT_MUTED;
-            if (index == lines.size() - 1) {
-                color = modalMode == ModalMode.BUY
-                        ? UIScreenTheme.MarketShop.TEXT_NEGATIVE
-                        : UIScreenTheme.MarketShop.TEXT_POSITIVE;
-            }
-            column.addChild(textLine(lines.get(index), color));
-        }
-        return column;
     }
 
     private UIElement modalButtons(MarketService.ItemView selected) {
@@ -935,10 +895,19 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
             layout.paddingVertical(4);
             layout.justifyContent(AlignContent.CENTER);
             layout.alignItems(AlignItems.CENTER);
-            layout.minWidth(140);
+            layout.minWidth(100);
         });
         chip.addChild(centeredInlineText(text, UIScreenTheme.MarketShop.TEXT_PRIMARY));
         return chip;
+    }
+
+    private static UIElement centeredRow(UIElement child) {
+        return new UIElement().layout(layout -> {
+            layout.widthPercent(100);
+            layout.flexDirection(FlexDirection.ROW);
+            layout.alignItems(AlignItems.CENTER);
+            layout.justifyContent(AlignContent.CENTER);
+        }).addChild(child);
     }
 
     private static UIElement iconBox(String itemId, int size) {
