@@ -495,30 +495,39 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
         UIElement row = new UIElement().layout(layout -> {
             layout.widthPercent(100);
             layout.flexDirection(FlexDirection.ROW);
-            layout.alignItems(AlignItems.CENTER);
+            layout.alignItems(AlignItems.START);
             layout.justifyContent(AlignContent.CENTER);
             layout.gapAll(14);
         });
 
         if (modalMode == ModalMode.BUY) {
-            UIElement leftColumn = new UIElement().layout(layout -> {
-                layout.flexDirection(FlexDirection.COLUMN);
-                layout.alignItems(AlignItems.CENTER);
-                layout.gapAll(6);
-            });
+            UIElement leftColumn = modalChipColumn();
             leftColumn.addChildren(
                     modalStatChip(Component.literal("Balance: " + data.balanceSpur())),
                     modalStatChip(Component.literal("After: " + (data.balanceSpur() - quantity * selected.currentPriceSpur())))
             );
+            UIElement rightColumn = modalChipColumn();
+            rightColumn.addChild(modalStatChip(Component.literal("Receive: x" + totalItems)));
             row.addChildren(
                     leftColumn,
-                    modalStatChip(Component.literal("Receive: x" + totalItems))
+                    rightColumn
             );
         } else {
             int ownedItems = data.ae2Linked() ? selected.availableCount() : selected.inventoryCount();
-            row.addChildren(
+            int remainingItems = Math.max(0, ownedItems - totalItems);
+            UIElement leftColumn = modalChipColumn();
+            leftColumn.addChildren(
                     modalStatChip(Component.literal((data.ae2Linked() ? "Available: " : "Owned: ") + ownedItems)),
-                    modalStatChip(Component.literal("Receive: " + saleQuote.netPayoutSpur()))
+                    modalStatChip(Component.literal("After: x" + remainingItems))
+            );
+            UIElement rightColumn = modalChipColumn();
+            rightColumn.addChildren(
+                    modalStatChip(Component.literal("Receive: " + saleQuote.netPayoutSpur())),
+                    modalStatChip(Component.literal("Tax: " + saleQuote.taxSpur()))
+            );
+            row.addChildren(
+                    leftColumn,
+                    rightColumn
             );
         }
         return row;
@@ -597,7 +606,7 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
             layout.gapAll(12);
         });
 
-        Button cancel = classicButton(Component.translatable("gui.cancel"), 126, 30);
+        Button cancel = classicButton(Component.translatable("gui.cancel"), 150, 30);
         cancel.setOnClick(event -> {
             modalMode = ModalMode.NONE;
             rebuild();
@@ -605,7 +614,7 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
 
         Button confirm = classicButton(Component.translatable(
                 modalMode == ModalMode.BUY ? "screen.incore.market.confirm.buy" : "screen.incore.market.confirm.sell"
-        ), 184, 30);
+        ), 150, 30);
         confirm.setActive(canConfirmTrade(selected));
         confirm.setOnClick(event -> {
             ResourceLocation itemId = parseItemId(selected.itemId());
@@ -623,14 +632,7 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
             MarketNetworking.subscribeMarketView(true, terminalPos, itemId);
         });
 
-        UIElement actionButtons = new UIElement().layout(layout -> {
-            layout.flexDirection(FlexDirection.ROW);
-            layout.alignItems(AlignItems.CENTER);
-            layout.justifyContent(AlignContent.END);
-        });
-        actionButtons.addChild(confirm);
-
-        row.addChildren(cancel, actionButtons);
+        row.addChildren(cancel, confirm);
         return row;
     }
 
@@ -899,6 +901,15 @@ final class MarketAppUiElement extends UIElement implements IBindable<String>, P
         });
         chip.addChild(centeredInlineText(text, UIScreenTheme.MarketShop.TEXT_PRIMARY));
         return chip;
+    }
+
+    private static UIElement modalChipColumn() {
+        return new UIElement().layout(layout -> {
+            layout.flexDirection(FlexDirection.COLUMN);
+            layout.alignItems(AlignItems.CENTER);
+            layout.justifyContent(AlignContent.START);
+            layout.gapAll(0);
+        });
     }
 
     private static UIElement centeredRow(UIElement child) {
