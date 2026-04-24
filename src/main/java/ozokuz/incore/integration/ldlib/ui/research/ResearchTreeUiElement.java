@@ -72,6 +72,7 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
     private FilterMode filterMode = FilterMode.ALL;
 
     private final TextField selectedNodeSync = new TextField();
+    private @Nullable ScrollerView listScroller;
 
     ResearchTreeUiElement() {
         layout(layout -> {
@@ -258,7 +259,7 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
         );
         search.setTextResponder(value -> {
             searchQuery = value == null ? "" : value;
-            rebuild();
+            refreshListPanel();
         });
         return search;
     }
@@ -357,7 +358,7 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
         queue.setActive(canQueue(selected));
         queue.setOnServerClick(event -> {
             if (getModularUI() != null && getModularUI().player instanceof ServerPlayer serverPlayer) {
-                ResourceLocation nodeId = ResourceLocation.tryParse(selectedNodeId);
+                ResourceLocation nodeId = ResourceLocation.tryParse(selected.id());
                 String teamId = ResearchTeamResolver.resolveTeamId(serverPlayer);
                 if (nodeId != null && teamId != null && !teamId.isBlank()) {
                     ResearchManager.queueResearch(serverPlayer.server, teamId, nodeId);
@@ -373,7 +374,7 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
         cancel.setActive(isQueued(selected.id()));
         cancel.setOnServerClick(event -> {
             if (getModularUI() != null && getModularUI().player instanceof ServerPlayer serverPlayer) {
-                ResourceLocation nodeId = ResourceLocation.tryParse(selectedNodeId);
+                ResourceLocation nodeId = ResourceLocation.tryParse(selected.id());
                 String teamId = ResearchTeamResolver.resolveTeamId(serverPlayer);
                 if (nodeId != null && teamId != null && !teamId.isBlank()) {
                     ResearchManager.cancelQueuedResearchCascade(serverPlayer.server, teamId, nodeId);
@@ -464,9 +465,29 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
             layout.minHeight(180);
             layout.flex(1);
         });
-        graph.graphViewStyle(style -> style.minScale(0.35f).maxScale(2.5f).allowPan(true).allowZoom(true).gridSize(48f));
+        graph.graphViewStyle(style -> style
+                .minScale(0.35f)
+                .maxScale(2.5f)
+                .allowPan(true)
+                .allowZoom(true)
+                .gridTexture(RectTexture.of(0xFF11161D))
+                .gridSize(48f)
+        );
 
         Map<String, int[]> positions = layoutNodes();
+        for (ResearchSnapshotSupport.NodeEntry node : nodesInSelectedTree()) {
+            int[] targetPos = positions.get(node.id());
+            if (targetPos == null) {
+                continue;
+            }
+            for (String prerequisiteId : node.prerequisites()) {
+                int[] sourcePos = positions.get(prerequisiteId);
+                if (sourcePos == null) {
+                    continue;
+                }
+                addConnection(graph, sourcePos, targetPos);
+            }
+        }
         for (ResearchSnapshotSupport.NodeEntry node : nodesInSelectedTree()) {
             int[] pos = positions.get(node.id());
             if (pos == null) {
@@ -495,27 +516,9 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
     }
 
     private UIElement listPanel() {
-        ScrollerView scroller = scroller();
-        for (ResearchSnapshotSupport.NodeEntry node : filteredNodes()) {
-            Button row = actionButton(Component.literal(trim(node.name(), 34)), 18);
-            row.layout(layout -> {
-                layout.widthPercent(100);
-                layout.height(18);
-            });
-            if (node.id().equals(selectedNodeId)) {
-                row.buttonStyle(style -> style
-                        .baseTexture(RectTexture.of(ACCENT_DIM))
-                        .hoverTexture(RectTexture.of(ACCENT))
-                        .pressedTexture(RectTexture.of(ACCENT_DIM))
-                );
-            }
-            row.setOnClick(event -> selectNode(node.id()));
-            scroller.addScrollViewChild(row);
-        }
-        if (filteredNodes().isEmpty()) {
-            scroller.addScrollViewChild(smallLabel(Component.translatable("screen.incore.research.no_trees"), TEXT_MUTED));
-        }
-        return scroller;
+        listScroller = scroller();
+        populateListPanel(listScroller);
+        return listScroller;
     }
 
     private void selectNode(String nodeId) {
@@ -582,6 +585,36 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
             }
         }
         return positions;
+    }
+
+    private void refreshListPanel() {
+        if (listScroller != null) {
+            populateListPanel(listScroller);
+        }
+    }
+
+    private void populateListPanel(ScrollerView scroller) {
+        scroller.viewContainer.clearAllChildren();
+        List<ResearchSnapshotSupport.NodeEntry> filtered = filteredNodes();
+        for (ResearchSnapshotSupport.NodeEntry node : filtered) {
+            Button row = actionButton(Component.literal(trim(node.name(), 34)), 18);
+            row.layout(layout -> {
+                layout.widthPercent(100);
+                layout.height(18);
+            });
+            if (node.id().equals(selectedNodeId)) {
+                row.buttonStyle(style -> style
+                        .baseTexture(RectTexture.of(ACCENT_DIM))
+                        .hoverTexture(RectTexture.of(ACCENT))
+                        .pressedTexture(RectTexture.of(ACCENT_DIM))
+                );
+            }
+            row.setOnClick(event -> selectNode(node.id()));
+            scroller.addScrollViewChild(row);
+        }
+        if (filtered.isEmpty()) {
+            scroller.addScrollViewChild(smallLabel(Component.translatable("screen.incore.research.no_trees"), TEXT_MUTED));
+        }
     }
 
     private int computeDepth(String nodeId, Map<String, ResearchSnapshotSupport.NodeEntry> nodeById, Map<String, Integer> depthById) {
@@ -711,6 +744,50 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
                 .layout(layout -> layout.paddingAll(padding));
     }
 
+    private static void addConnection(GraphView graph, int[] sourcePos, int[] targetPos) {
+        int sourceX = sourcePos[0] + NODE_W;
+        int sourceY = sourcePos[1] + NODE_H / 2;
+        int targetX = targetPos[0];
+        int targetY = targetPos[1] + NODE_H / 2;
+        int midX = sourceX + Math.max(18, (targetX - sourceX) / 2);
+        int thickness = 2;
+        int color = 0xFF41586F;
+
+        graph.addContentChild(lineSegment(
+                sourceX,
+                sourceY - thickness / 2,
+                Math.max(1, midX - sourceX),
+                thickness,
+                color
+        ));
+        graph.addContentChild(lineSegment(
+                midX - thickness / 2,
+                Math.min(sourceY, targetY),
+                thickness,
+                Math.max(1, Math.abs(targetY - sourceY)),
+                color
+        ));
+        graph.addContentChild(lineSegment(
+                Math.min(midX, targetX),
+                targetY - thickness / 2,
+                Math.max(1, targetX - midX),
+                thickness,
+                color
+        ));
+    }
+
+    private static UIElement lineSegment(int left, int top, int width, int height, int color) {
+        return new UIElement()
+                .layout(layout -> {
+                    layout.positionType(TaffyPosition.ABSOLUTE);
+                    layout.left(left);
+                    layout.top(top);
+                    layout.width(width);
+                    layout.height(height);
+                })
+                .style(style -> style.backgroundTexture(RectTexture.of(color)));
+    }
+
     private static Label label(Component text, int color, boolean large) {
         Label label = new Label();
         label.setText(text);
@@ -745,6 +822,9 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
             layout.justifyContent(AlignContent.CENTER);
             layout.paddingHorizontal(6);
         });
+        button.text.getLayout().widthPercent(100);
+        button.text.getLayout().heightPercent(100);
+        button.text.getLayout().minWidth(0);
         button.textStyle(style -> style
                 .textColor(TEXT_PRIMARY)
                 .adaptiveWidth(false)
