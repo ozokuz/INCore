@@ -80,6 +80,7 @@ import ozokuz.incore.integration.ldlib.ui.INCorePlayerUiRegistry;
 import ozokuz.incore.integration.ldlib.ui.RequestOpenIncoreUiPayload;
 import ozokuz.incore.integration.ldlib.ui.RequestBackIncoreUiPayload;
 import ozokuz.incore.integration.ldlib.ui.RequestPushIncoreUiPayload;
+import ozokuz.incore.integration.ldlib.ui.research.ResearchTreeQueuePayload;
 import net.minecraft.data.DataGenerator;
 import net.minecraft.data.PackOutput;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -165,6 +166,11 @@ public class INCore {
                         RequestBackIncoreUiPayload.TYPE,
                         RequestBackIncoreUiPayload.STREAM_CODEC,
                         RequestBackIncoreUiPayload::handle
+                )
+                .playToServer(
+                        ResearchTreeQueuePayload.TYPE,
+                        ResearchTreeQueuePayload.STREAM_CODEC,
+                        ResearchTreeQueuePayload::handle
                 );
     }
 

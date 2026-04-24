@@ -50,6 +50,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerMenu;
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 import ozokuz.incore.integration.ldlib.ui.player.PlayerStatusRouteUiHolder;
 import ozokuz.incore.integration.ldlib.ui.RequestBackIncoreUiPayload;
 
@@ -113,6 +114,12 @@ public class INCoreClient {
         boolean hasPlayer = minecraft.player != null;
         StatusScreenReturnTracker.onClientTick(minecraft);
         if (!hasPlayer) {
+            return;
+        }
+        if (isResearchTreeUiOpen(minecraft)) {
+            return;
+        }
+        if (isTypingInIncorePlayerUi(minecraft)) {
             return;
         }
 
@@ -239,5 +246,15 @@ public class INCoreClient {
 
     private static boolean isIncorePlayerUiOpen(Minecraft minecraft) {
         return isPlayerStatusRouteUiOpen(minecraft) || isResearchTreeUiOpen(minecraft);
+    }
+
+    private static boolean isTypingInIncorePlayerUi(Minecraft minecraft) {
+        if (!(minecraft.screen instanceof ModularUIContainerScreen screen)) {
+            return false;
+        }
+        if (!isIncorePlayerUiOpen(minecraft)) {
+            return false;
+        }
+        return screen.getMenu().getModularUI().getFocusedElement() instanceof TextField;
     }
 }

@@ -35,10 +35,11 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import ozokuz.incore.features.research.ResearchManager;
 import ozokuz.incore.features.research.team.ResearchTeamResolver;
-import ozokuz.incore.integration.ldlib.ui.INCorePlayerUiNavigator;
+import ozokuz.incore.integration.ldlib.ui.RequestBackIncoreUiPayload;
 
 final class ResearchTreeUiElement extends UIElement implements IBindable<String> {
     private static final int WINDOW_FILL = 0xE218202B;
@@ -72,7 +73,9 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
     private FilterMode filterMode = FilterMode.ALL;
 
     private final TextField selectedNodeSync = new TextField();
+    private @Nullable UIElement detailsPanelContent;
     private @Nullable ScrollerView listScroller;
+    private @Nullable GraphView graphView;
 
     ResearchTreeUiElement() {
         layout(layout -> {
@@ -138,7 +141,8 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
 
         window.addChildren(
                 header(),
-                content()
+                content(),
+                footer()
         );
         return window;
     }
@@ -155,14 +159,21 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
         Label title = label(Component.translatable("screen.incore.research.title"), TEXT_PRIMARY, true);
         title.layout(layout -> layout.flex(1));
 
-        Button back = actionButton(Component.translatable("gui.back"), 72);
-        back.setOnServerClick(event -> {
-            if (getModularUI() != null && getModularUI().player instanceof ServerPlayer serverPlayer) {
-                INCorePlayerUiNavigator.goBack(serverPlayer);
-            }
+        row.addChild(title);
+        return row;
+    }
+
+    private UIElement footer() {
+        UIElement row = new UIElement().layout(layout -> {
+            layout.widthPercent(100);
+            layout.flexDirection(FlexDirection.ROW);
+            layout.justifyContent(AlignContent.FLEX_START);
+            layout.alignItems(AlignItems.CENTER);
         });
 
-        row.addChildren(title, back);
+        Button close = actionButton(Component.translatable("gui.close"), 72);
+        close.setOnClick(event -> PacketDistributor.sendToServer(RequestBackIncoreUiPayload.INSTANCE));
+        row.addChild(close);
         return row;
     }
 
@@ -310,7 +321,7 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
                 smallLabel(Component.translatable(snapshot.stationNetworkValid() ? "screen.incore.research.network_status.ok" : "screen.incore.research.network_status.conflict"), snapshot.stationNetworkValid() ? TEXT_OK : TEXT_WARN)
         );
         if (!snapshot.stationNetworkWarning().isBlank()) {
-            column.addChild(smallLabel(Component.literal(snapshot.stationNetworkWarning()), TEXT_WARN));
+            column.addChild(smallLabel(Component.translatable(snapshot.stationNetworkWarning()), TEXT_WARN));
         }
         return column;
     }
@@ -324,22 +335,13 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
                     layout.paddingAll(8);
                 });
         panel.addChild(sectionTitle(Component.translatable("screen.incore.research.status")));
-
-        ResearchSnapshotSupport.NodeEntry selected = selectedNode();
-        if (selected == null) {
-            panel.addChild(smallLabel(Component.translatable("screen.incore.research.no_selection"), TEXT_MUTED));
-            return panel;
-        }
-
-        panel.addChildren(
-                label(Component.literal(selected.name()), TEXT_PRIMARY, false),
-                smallLabel(Component.literal(nodeStatusLabel(selected)), statusColor(selected)),
-                smallLabel(Component.translatable("screen.incore.research.requirement_time", selected.researchTime()), TEXT_SECONDARY),
-                smallLabel(Component.translatable("screen.incore.research.requirement_runs", selected.requiredRuns()), TEXT_SECONDARY),
-                smallLabel(Component.translatable("screen.incore.research.requirement_modules", trim(formatModuleRequirements(selected), 42)), TEXT_MUTED),
-                smallLabel(Component.translatable("screen.incore.research.requirement_materials", trim(formatMaterialRequirements(selected), 42)), TEXT_MUTED),
-                selectedActionRow(selected)
-        );
+        detailsPanelContent = new UIElement().layout(layout -> {
+            layout.widthPercent(100);
+            layout.flexDirection(FlexDirection.COLUMN);
+            layout.gapAll(6);
+        });
+        panel.addChild(detailsPanelContent);
+        populateDetailsPanel();
         return panel;
     }
 
@@ -350,21 +352,13 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
             layout.gapAll(4);
         });
 
-        Button queue = actionButton(Component.translatable("screen.incore.research.queue"), 0);
+        Button queue = actionButton(Component.translatable("screen.incore.research.queue_research"), 0);
         queue.layout(layout -> {
             layout.flex(1);
             layout.height(18);
         });
         queue.setActive(canQueue(selected));
-        queue.setOnServerClick(event -> {
-            if (getModularUI() != null && getModularUI().player instanceof ServerPlayer serverPlayer) {
-                ResourceLocation nodeId = ResourceLocation.tryParse(selected.id());
-                String teamId = ResearchTeamResolver.resolveTeamId(serverPlayer);
-                if (nodeId != null && teamId != null && !teamId.isBlank()) {
-                    ResearchManager.queueResearch(serverPlayer.server, teamId, nodeId);
-                }
-            }
-        });
+        queue.setOnClick(event -> PacketDistributor.sendToServer(new ResearchTreeQueuePayload(selected.id())));
 
         Button cancel = actionButton(Component.translatable("gui.cancel"), 0);
         cancel.layout(layout -> {
@@ -451,7 +445,7 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
 
         row.addChildren(
                 top,
-                smallLabel(Component.literal(entry.status()), TEXT_SECONDARY),
+                smallLabel(queueStatusLabel(entry), TEXT_SECONDARY),
                 smallLabel(Component.literal(overallProgress(entry) + "/" + overallRequired(entry)), TEXT_MUTED)
         );
         row.addEventListener(UIEvents.MOUSE_DOWN, event -> selectNode(entry.nodeId()));
@@ -459,13 +453,13 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
     }
 
     private UIElement graphPanel() {
-        GraphView graph = new GraphView();
-        graph.layout(layout -> {
+        graphView = new GraphView();
+        graphView.layout(layout -> {
             layout.widthPercent(100);
             layout.minHeight(180);
             layout.flex(1);
         });
-        graph.graphViewStyle(style -> style
+        graphView.graphViewStyle(style -> style
                 .minScale(0.35f)
                 .maxScale(2.5f)
                 .allowPan(true)
@@ -473,46 +467,8 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
                 .gridTexture(RectTexture.of(0xFF11161D))
                 .gridSize(48f)
         );
-
-        Map<String, int[]> positions = layoutNodes();
-        for (ResearchSnapshotSupport.NodeEntry node : nodesInSelectedTree()) {
-            int[] targetPos = positions.get(node.id());
-            if (targetPos == null) {
-                continue;
-            }
-            for (String prerequisiteId : node.prerequisites()) {
-                int[] sourcePos = positions.get(prerequisiteId);
-                if (sourcePos == null) {
-                    continue;
-                }
-                addConnection(graph, sourcePos, targetPos);
-            }
-        }
-        for (ResearchSnapshotSupport.NodeEntry node : nodesInSelectedTree()) {
-            int[] pos = positions.get(node.id());
-            if (pos == null) {
-                continue;
-            }
-            Button nodeButton = actionButton(Component.literal(trim(node.name(), 18)), 0);
-            nodeButton.layout(layout -> {
-                layout.positionType(TaffyPosition.ABSOLUTE);
-                layout.left(pos[0]);
-                layout.top(pos[1]);
-                layout.width(NODE_W);
-                layout.height(NODE_H);
-            });
-            if (node.id().equals(selectedNodeId)) {
-                nodeButton.buttonStyle(style -> style
-                        .baseTexture(RectTexture.of(ACCENT))
-                        .hoverTexture(RectTexture.of(ACCENT))
-                        .pressedTexture(RectTexture.of(ACCENT_DIM))
-                );
-            }
-            nodeButton.setOnClick(event -> selectNode(node.id()));
-            graph.addContentChild(nodeButton);
-        }
-        graph.fitToChildren(24f, 0.35f);
-        return graph;
+        populateGraphPanel(true);
+        return graphView;
     }
 
     private UIElement listPanel() {
@@ -524,7 +480,7 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
     private void selectNode(String nodeId) {
         selectedNodeId = nodeId == null ? "" : nodeId;
         selectedNodeSync.setText(selectedNodeId);
-        rebuild();
+        refreshSelectionViews();
     }
 
     private void reconcileSelection() {
@@ -593,6 +549,33 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
         }
     }
 
+    private void refreshSelectionViews() {
+        populateDetailsPanel();
+        refreshListPanel();
+        populateGraphPanel(false);
+    }
+
+    private void populateDetailsPanel() {
+        if (detailsPanelContent == null) {
+            return;
+        }
+        detailsPanelContent.clearAllChildren();
+        ResearchSnapshotSupport.NodeEntry selected = selectedNode();
+        if (selected == null) {
+            detailsPanelContent.addChild(smallLabel(Component.translatable("screen.incore.research.no_selection"), TEXT_MUTED));
+            return;
+        }
+        detailsPanelContent.addChildren(
+                label(Component.literal(selected.name()), TEXT_PRIMARY, false),
+                smallLabel(nodeStatusLabel(selected), statusColor(selected)),
+                smallLabel(Component.translatable("screen.incore.research.requirement_time", selected.researchTime()), TEXT_SECONDARY),
+                smallLabel(Component.translatable("screen.incore.research.requirement_runs", selected.requiredRuns()), TEXT_SECONDARY),
+                smallLabel(Component.translatable("screen.incore.research.requirement_modules", trim(formatModuleRequirements(selected), 42)), TEXT_MUTED),
+                smallLabel(Component.translatable("screen.incore.research.requirement_materials", trim(formatMaterialRequirements(selected), 42)), TEXT_MUTED),
+                selectedActionRow(selected)
+        );
+    }
+
     private void populateListPanel(ScrollerView scroller) {
         scroller.viewContainer.clearAllChildren();
         List<ResearchSnapshotSupport.NodeEntry> filtered = filteredNodes();
@@ -610,10 +593,59 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
                 );
             }
             row.setOnClick(event -> selectNode(node.id()));
+            row.setOnServerClick(event -> selectedNodeId = node.id());
             scroller.addScrollViewChild(row);
         }
         if (filtered.isEmpty()) {
             scroller.addScrollViewChild(smallLabel(Component.translatable("screen.incore.research.no_trees"), TEXT_MUTED));
+        }
+    }
+
+    private void populateGraphPanel(boolean fitToChildren) {
+        if (graphView == null) {
+            return;
+        }
+        graphView.clearAllContentChildren();
+        Map<String, int[]> positions = layoutNodes();
+        for (ResearchSnapshotSupport.NodeEntry node : nodesInSelectedTree()) {
+            int[] targetPos = positions.get(node.id());
+            if (targetPos == null) {
+                continue;
+            }
+            for (String prerequisiteId : node.prerequisites()) {
+                int[] sourcePos = positions.get(prerequisiteId);
+                if (sourcePos == null) {
+                    continue;
+                }
+                addConnection(graphView, sourcePos, targetPos);
+            }
+        }
+        for (ResearchSnapshotSupport.NodeEntry node : nodesInSelectedTree()) {
+            int[] pos = positions.get(node.id());
+            if (pos == null) {
+                continue;
+            }
+            Button nodeButton = actionButton(Component.literal(trim(node.name(), 18)), 0);
+            nodeButton.layout(layout -> {
+                layout.positionType(TaffyPosition.ABSOLUTE);
+                layout.left(pos[0]);
+                layout.top(pos[1]);
+                layout.width(NODE_W);
+                layout.height(NODE_H);
+            });
+            if (node.id().equals(selectedNodeId)) {
+                nodeButton.buttonStyle(style -> style
+                        .baseTexture(RectTexture.of(ACCENT))
+                        .hoverTexture(RectTexture.of(ACCENT))
+                        .pressedTexture(RectTexture.of(ACCENT_DIM))
+                );
+            }
+            nodeButton.setOnClick(event -> selectNode(node.id()));
+            nodeButton.setOnServerClick(event -> selectedNodeId = node.id());
+            graphView.addContentChild(nodeButton);
+        }
+        if (fitToChildren) {
+            graphView.fitToChildren(24f, 0.35f);
         }
     }
 
@@ -649,20 +681,20 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
         return snapshot.researchQueue().stream().anyMatch(entry -> nodeId.equals(entry.nodeId()));
     }
 
-    private String nodeStatusLabel(ResearchSnapshotSupport.NodeEntry node) {
+    private Component nodeStatusLabel(ResearchSnapshotSupport.NodeEntry node) {
         if (snapshot.completedNodeIds().contains(node.id())) {
-            return "Completed";
+            return Component.translatable("screen.incore.research.status.completed");
         }
         if (isQueued(node.id())) {
-            return "Queued";
+            return Component.translatable("screen.incore.research.status.queued");
         }
         if (canQueue(node)) {
-            return "Ready";
+            return Component.translatable("screen.incore.research.status.ready");
         }
         if (snapshot.discoveredNodeIds().contains(node.id())) {
-            return "Discovered";
+            return Component.translatable("screen.incore.research.status.discovered");
         }
-        return "Locked";
+        return Component.translatable("screen.incore.research.status.locked");
     }
 
     private int statusColor(ResearchSnapshotSupport.NodeEntry node) {
@@ -733,6 +765,29 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
 
     private static int overallProgress(ResearchSnapshotSupport.QueueEntry entry) {
         return (entry.completedRuns() * Math.max(1, entry.runTickRequired())) + Math.max(0, entry.runTickProgress());
+    }
+
+    private static Component queueStatusLabel(ResearchSnapshotSupport.QueueEntry entry) {
+        String raw = entry.status();
+        if (raw == null || raw.isBlank()) {
+            return Component.literal("-");
+        }
+        String normalized = raw.replace('_', ' ').toLowerCase(Locale.ROOT);
+        StringBuilder builder = new StringBuilder(normalized.length());
+        boolean capitalize = true;
+        for (int i = 0; i < normalized.length(); i++) {
+            char c = normalized.charAt(i);
+            if (capitalize && Character.isLetter(c)) {
+                builder.append(Character.toUpperCase(c));
+                capitalize = false;
+            } else {
+                builder.append(c);
+            }
+            if (c == ' ') {
+                capitalize = true;
+            }
+        }
+        return Component.literal(builder.toString());
     }
 
     private static UIElement surface(int fill, int border, int padding) {
