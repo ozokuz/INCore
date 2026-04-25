@@ -564,7 +564,7 @@
   "screen.incore.research.tree_selector": "Research Tree",
   "screen.incore.research.status": "Research Status",
   "screen.incore.research.no_trees": "No Trees",
-  "screen.incore.research.queue": "Research Queue",
+  "screen.incore.research.queue": "Queue",
   "screen.incore.research.queue_empty": "Queue is empty.",
   "screen.incore.research.queue_more": "+%s more",
   "screen.incore.research.queue_current": "Current Research",

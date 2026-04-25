@@ -84,13 +84,13 @@ public final class ResearchManager {
         if (!state.discoveredNodes().contains(nodeId) || state.completedNodes().contains(nodeId)) {
             return false;
         }
-        if (!state.completedNodes().containsAll(node.prerequisites())) {
-            return false;
-        }
         if (state.researchQueue().stream().map(ResearchQueueEntry::nodeId).anyMatch(nodeId::equals)) {
             return false;
         }
-        return true;
+        List<ResourceLocation> orderedQueue = new ArrayList<>(state.researchQueue().size() + 1);
+        state.researchQueue().stream().map(ResearchQueueEntry::nodeId).forEach(orderedQueue::add);
+        orderedQueue.add(nodeId);
+        return isQueueOrderValid(state.completedNodes(), orderedQueue);
     }
 
     public static String explainQueueFailure(MinecraftServer server, String teamId, ResourceLocation nodeId) {
@@ -122,11 +122,14 @@ public final class ResearchManager {
         if (state.completedNodes().contains(nodeId)) {
             return "node is already completed";
         }
-        if (!state.completedNodes().containsAll(node.prerequisites())) {
-            return "prerequisites are not completed";
-        }
         if (state.researchQueue().stream().map(ResearchQueueEntry::nodeId).anyMatch(nodeId::equals)) {
             return "node is already queued";
+        }
+        List<ResourceLocation> orderedQueue = new ArrayList<>(state.researchQueue().size() + 1);
+        state.researchQueue().stream().map(ResearchQueueEntry::nodeId).forEach(orderedQueue::add);
+        orderedQueue.add(nodeId);
+        if (!isQueueOrderValid(state.completedNodes(), orderedQueue)) {
+            return "prerequisites are not completed or queued earlier";
         }
         return "unknown reason";
     }
@@ -357,7 +360,24 @@ public final class ResearchManager {
             boundedTarget--;
         }
         queue.add(boundedTarget, moved);
+        if (!isQueueOrderValid(state.completedNodes(), queue.stream().map(ResearchQueueEntry::nodeId).toList())) {
+            queue.remove(boundedTarget);
+            queue.add(fromIndex, moved);
+            return false;
+        }
         ResearchNetworkSavedData.get(server).setDirty();
+        return true;
+    }
+
+    private static boolean isQueueOrderValid(Set<ResourceLocation> completedNodes, List<ResourceLocation> orderedQueue) {
+        Set<ResourceLocation> satisfied = new LinkedHashSet<>(completedNodes);
+        for (ResourceLocation nodeId : orderedQueue) {
+            ResearchNodeDefinition node = ResearchRegistry.nodes().get(nodeId);
+            if (node == null || !satisfied.containsAll(node.prerequisites())) {
+                return false;
+            }
+            satisfied.add(nodeId);
+        }
         return true;
     }
 
