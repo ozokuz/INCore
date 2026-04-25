@@ -54,6 +54,22 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
     private static final int TEXT_WARN = 0xFFFFB47A;
     private static final int TEXT_OK = 0xFF97D8B6;
     private static final int TEXT_DISABLED = 0xFF7D8A99;
+    private static final int STATE_COMPLETED = 0xFF3A8F63;
+    private static final int STATE_COMPLETED_HOVER = 0xFF49A875;
+    private static final int STATE_COMPLETED_PRESSED = 0xFF2F7451;
+    private static final int STATE_AVAILABLE = 0xFF4B7FBE;
+    private static final int STATE_AVAILABLE_HOVER = 0xFF5F98DB;
+    private static final int STATE_AVAILABLE_PRESSED = 0xFF3D6697;
+    private static final int STATE_QUEUED = 0xFFB08D2D;
+    private static final int STATE_QUEUED_HOVER = 0xFFC4A241;
+    private static final int STATE_QUEUED_PRESSED = 0xFF8E7121;
+    private static final int STATE_BLOCKED = 0xFF9D4B4B;
+    private static final int STATE_BLOCKED_HOVER = 0xFFB55A5A;
+    private static final int STATE_BLOCKED_PRESSED = 0xFF7E3C3C;
+    private static final int STATE_UNDISCOVERED = 0xFF6E4FA7;
+    private static final int STATE_UNDISCOVERED_HOVER = 0xFF8464C2;
+    private static final int STATE_UNDISCOVERED_PRESSED = 0xFF573E84;
+    private static final int SELECTED_BORDER = 0xFFDCEBFF;
     private static final int QUEUE_FILL = 0xCC1C2530;
     private static final int QUEUE_FILL_ACTIVE = 0xCC223043;
     private static final int QUEUE_PROGRESS_BG = 0xFF12181F;
@@ -425,10 +441,11 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
         cancel.setOnClick(event -> PacketDistributor.sendToServer(new ResearchTreeCancelPayload(selected.id())));
 
         buttons.addChildren(queue, cancel);
-        row.addChildren(
-                buttons,
-                smallLabel(queueActionHint(selected), queueEnabled ? TEXT_MUTED : TEXT_WARN)
-        );
+        row.addChild(buttons);
+        Component queueHint = queueActionHint(selected);
+        if (!queueHint.getString().isBlank()) {
+            row.addChild(smallLabel(queueHint, queueEnabled ? TEXT_MUTED : TEXT_WARN));
+        }
         return row;
     }
 
@@ -733,13 +750,7 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
                 layout.widthPercent(100);
                 layout.height(18);
             });
-            if (node.id().equals(selectedNodeId)) {
-                row.buttonStyle(style -> style
-                        .baseTexture(RectTexture.of(ACCENT_DIM))
-                        .hoverTexture(RectTexture.of(ACCENT))
-                        .pressedTexture(RectTexture.of(ACCENT_DIM))
-                );
-            }
+            applyResearchStateStyle(row, node, node.id().equals(selectedNodeId));
             row.setOnClick(event -> selectNode(node.id(), true));
             row.setOnServerClick(event -> selectedNodeId = node.id());
             scroller.addScrollViewChild(row);
@@ -781,13 +792,7 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
                 layout.width(NODE_W);
                 layout.height(NODE_H);
             });
-            if (node.id().equals(selectedNodeId)) {
-                nodeButton.buttonStyle(style -> style
-                        .baseTexture(RectTexture.of(ACCENT))
-                        .hoverTexture(RectTexture.of(ACCENT))
-                        .pressedTexture(RectTexture.of(ACCENT_DIM))
-                );
-            }
+            applyResearchStateStyle(nodeButton, node, node.id().equals(selectedNodeId));
             nodeButton.setOnClick(event -> selectNode(node.id(), false));
             nodeButton.setOnServerClick(event -> selectedNodeId = node.id());
             graphView.addContentChild(nodeButton);
@@ -886,10 +891,35 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
         if (!queuedOrCompletedNodeIds().containsAll(node.prerequisites())) {
             return Component.translatable("screen.incore.research.queue_hint.prerequisites");
         }
-        if (isQueued(node.id())) {
-            return Component.translatable("screen.incore.research.queue_hint.queued");
+        return isQueued(node.id()) ? Component.empty() : Component.translatable("screen.incore.research.queue_hint.ready");
+    }
+
+    private void applyResearchStateStyle(Button button, ResearchSnapshotSupport.NodeEntry node, boolean selected) {
+        StatePalette palette = statePalette(node);
+        button.buttonStyle(style -> style
+                .baseTexture(RectTexture.of(palette.base()))
+                .hoverTexture(RectTexture.of(palette.hover()))
+                .pressedTexture(RectTexture.of(palette.pressed()))
+        );
+        if (selected) {
+            button.style(style -> style.overlayTexture(new ColorBorderTexture(1, SELECTED_BORDER)));
         }
-        return Component.translatable("screen.incore.research.queue_hint.ready");
+    }
+
+    private StatePalette statePalette(ResearchSnapshotSupport.NodeEntry node) {
+        if (node != null && snapshot.completedNodeIds().contains(node.id())) {
+            return new StatePalette(STATE_COMPLETED, STATE_COMPLETED_HOVER, STATE_COMPLETED_PRESSED);
+        }
+        if (node != null && isQueued(node.id())) {
+            return new StatePalette(STATE_QUEUED, STATE_QUEUED_HOVER, STATE_QUEUED_PRESSED);
+        }
+        if (canQueue(node)) {
+            return new StatePalette(STATE_AVAILABLE, STATE_AVAILABLE_HOVER, STATE_AVAILABLE_PRESSED);
+        }
+        if (node != null && !snapshot.discoveredNodeIds().contains(node.id())) {
+            return new StatePalette(STATE_UNDISCOVERED, STATE_UNDISCOVERED_HOVER, STATE_UNDISCOVERED_PRESSED);
+        }
+        return new StatePalette(STATE_BLOCKED, STATE_BLOCKED_HOVER, STATE_BLOCKED_PRESSED);
     }
 
     private Component nodeStatusLabel(ResearchSnapshotSupport.NodeEntry node) {
@@ -1208,5 +1238,8 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
     }
 
     private record QueueDrag(String nodeId, int index) {
+    }
+
+    private record StatePalette(int base, int hover, int pressed) {
     }
 }
