@@ -53,14 +53,18 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
     private static final int TEXT_MUTED = 0xFF8CA0B6;
     private static final int TEXT_WARN = 0xFFFFB47A;
     private static final int TEXT_OK = 0xFF97D8B6;
+    private static final int TEXT_DISABLED = 0xFF7D8A99;
     private static final int QUEUE_FILL = 0xCC1C2530;
     private static final int QUEUE_FILL_ACTIVE = 0xCC223043;
     private static final int QUEUE_PROGRESS_BG = 0xFF12181F;
     private static final int QUEUE_PROGRESS_FILL = 0xFF5F9EDF;
+    private static final int BUTTON_DISABLED = 0xFF2C3642;
+    private static final int BUTTON_DISABLED_BORDER = 0xFF465363;
     private static final int NODE_W = 110;
     private static final int NODE_H = 40;
     private static final int NODE_X_STEP = 148;
     private static final int NODE_Y_STEP = 78;
+    private static final String FOUNDATIONS_CATEGORY_ID = "incore:foundations";
 
     private enum FilterMode {
         ALL,
@@ -392,27 +396,39 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
     private UIElement selectedActionRow(ResearchSnapshotSupport.NodeEntry selected) {
         UIElement row = new UIElement().layout(layout -> {
             layout.widthPercent(100);
+            layout.flexDirection(FlexDirection.COLUMN);
+            layout.gapAll(5);
+        });
+
+        UIElement buttons = new UIElement().layout(layout -> {
+            layout.widthPercent(100);
             layout.flexDirection(FlexDirection.ROW);
             layout.gapAll(4);
         });
 
+        boolean queueEnabled = canQueue(selected);
         Button queue = actionButton(Component.translatable("screen.incore.research.queue_research"), 0);
         queue.layout(layout -> {
             layout.flex(1);
             layout.height(18);
         });
-        queue.setActive(canQueue(selected));
+        setButtonEnabled(queue, queueEnabled);
         queue.setOnClick(event -> PacketDistributor.sendToServer(new ResearchTreeQueuePayload(selected.id())));
 
+        boolean cancelEnabled = isQueued(selected.id());
         Button cancel = actionButton(Component.translatable("gui.cancel"), 0);
         cancel.layout(layout -> {
             layout.flex(1);
             layout.height(18);
         });
-        cancel.setActive(isQueued(selected.id()));
+        setButtonEnabled(cancel, cancelEnabled);
         cancel.setOnClick(event -> PacketDistributor.sendToServer(new ResearchTreeCancelPayload(selected.id())));
 
-        row.addChildren(queue, cancel);
+        buttons.addChildren(queue, cancel);
+        row.addChildren(
+                buttons,
+                smallLabel(queueActionHint(selected), queueEnabled ? TEXT_MUTED : TEXT_WARN)
+        );
         return row;
     }
 
@@ -434,15 +450,13 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
         panel.addChild(sectionTitle(Component.translatable("screen.incore.research.queue_current")));
         panel.addChild(queueRow(snapshot.researchQueue().get(0), true));
 
-        Label queuedTitle = sectionTitle(Component.translatable("screen.incore.research.queue"));
-        queuedTitle.layout(layout -> layout.widthAuto());
-        Label reorderHint = smallLabel(Component.translatable("screen.incore.research.queue_reorder_hint"), TEXT_MUTED);
-        reorderHint.layout(layout -> layout.widthAuto());
+        Label queuedTitle = inlineLabel(Component.translatable("screen.incore.research.queue"), TEXT_PRIMARY, false);
+        Label reorderHint = inlineLabel(Component.translatable("screen.incore.research.queue_reorder_hint"), TEXT_MUTED, false);
         UIElement queuedHeader = new UIElement().layout(layout -> {
             layout.widthPercent(100);
             layout.flexDirection(FlexDirection.ROW);
             layout.alignItems(AlignItems.CENTER);
-            layout.gapAll(6);
+            layout.gapAll(14);
         });
         queuedHeader.addChildren(queuedTitle, reorderHint);
         panel.addChild(queuedHeader);
@@ -825,6 +839,7 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
         return node != null
                 && snapshot.discoveredNodeIds().contains(node.id())
                 && !snapshot.completedNodeIds().contains(node.id())
+                && isAllowedByControllerTier(node)
                 && queuedOrCompletedNodeIds().containsAll(node.prerequisites())
                 && !isQueued(node.id())
                 && snapshot.stationNetworkValid()
@@ -839,6 +854,42 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
         List<String> satisfied = new ArrayList<>(snapshot.completedNodeIds());
         snapshot.researchQueue().stream().map(ResearchSnapshotSupport.QueueEntry::nodeId).forEach(satisfied::add);
         return satisfied;
+    }
+
+    private boolean isAllowedByControllerTier(ResearchSnapshotSupport.NodeEntry node) {
+        if (node == null) {
+            return false;
+        }
+        return switch (snapshot.controllerTier()) {
+            case 0 -> false;
+            case 1 -> FOUNDATIONS_CATEGORY_ID.equals(node.categoryId());
+            default -> true;
+        };
+    }
+
+    private Component queueActionHint(ResearchSnapshotSupport.NodeEntry node) {
+        if (node == null) {
+            return Component.translatable("screen.incore.research.queue_hint.none");
+        }
+        if (!snapshot.stationNetworkValid() || snapshot.stationNetworkCount() > 1) {
+            return Component.translatable("screen.incore.research.queue_hint.network");
+        }
+        if (!snapshot.discoveredNodeIds().contains(node.id())) {
+            return Component.translatable("screen.incore.research.queue_hint.discovery");
+        }
+        if (snapshot.completedNodeIds().contains(node.id())) {
+            return Component.translatable("screen.incore.research.queue_hint.completed");
+        }
+        if (!isAllowedByControllerTier(node)) {
+            return Component.translatable("screen.incore.research.queue_hint.controller_tier");
+        }
+        if (!queuedOrCompletedNodeIds().containsAll(node.prerequisites())) {
+            return Component.translatable("screen.incore.research.queue_hint.prerequisites");
+        }
+        if (isQueued(node.id())) {
+            return Component.translatable("screen.incore.research.queue_hint.queued");
+        }
+        return Component.translatable("screen.incore.research.queue_hint.ready");
     }
 
     private Component nodeStatusLabel(ResearchSnapshotSupport.NodeEntry node) {
@@ -1068,6 +1119,20 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
         return label(text, color, false);
     }
 
+    private static Label inlineLabel(Component text, int color, boolean large) {
+        Label label = new Label();
+        label.setText(text);
+        label.textStyle(style -> style
+                .textColor(color)
+                .adaptiveWidth(false)
+                .textWrap(TextWrap.HIDE)
+                .fontSize(large ? 10 : 8)
+                .textAlignHorizontal(Horizontal.LEFT)
+        );
+        label.layout(layout -> layout.widthAuto());
+        return label;
+    }
+
     private static Button actionButton(Component text, float width) {
         Button button = new Button().setText(text);
         button.layout(layout -> {
@@ -1083,18 +1148,35 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
         button.text.getLayout().widthPercent(100);
         button.text.getLayout().heightPercent(100);
         button.text.getLayout().minWidth(0);
+        applyButtonStyle(button, true);
+        return button;
+    }
+
+    private static void setButtonEnabled(Button button, boolean enabled) {
+        button.setActive(enabled);
+        applyButtonStyle(button, enabled);
+    }
+
+    private static void applyButtonStyle(Button button, boolean enabled) {
         button.textStyle(style -> style
-                .textColor(TEXT_PRIMARY)
+                .textColor(enabled ? TEXT_PRIMARY : TEXT_DISABLED)
                 .adaptiveWidth(false)
                 .textWrap(TextWrap.HIDE)
                 .textAlignHorizontal(Horizontal.CENTER)
         );
-        button.buttonStyle(style -> style
-                .baseTexture(RectTexture.of(ACCENT_DIM))
-                .hoverTexture(RectTexture.of(ACCENT))
-                .pressedTexture(RectTexture.of(0xFF264156))
-        );
-        return button;
+        if (enabled) {
+            button.buttonStyle(style -> style
+                    .baseTexture(RectTexture.of(ACCENT_DIM))
+                    .hoverTexture(RectTexture.of(ACCENT))
+                    .pressedTexture(RectTexture.of(0xFF264156))
+            );
+        } else {
+            button.buttonStyle(style -> style
+                    .baseTexture(RectTexture.of(BUTTON_DISABLED))
+                    .hoverTexture(RectTexture.of(BUTTON_DISABLED))
+                    .pressedTexture(RectTexture.of(BUTTON_DISABLED_BORDER))
+            );
+        }
     }
 
     private static ScrollerView scroller() {
