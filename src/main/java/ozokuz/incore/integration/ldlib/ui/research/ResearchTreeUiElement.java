@@ -459,6 +459,7 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
                     layout.gapAll(6);
                     layout.paddingAll(8);
                 });
+        panel.addChild(sectionTitle(Component.translatable("screen.incore.research.queue")));
         if (snapshot.researchQueue().isEmpty()) {
             panel.addChild(smallLabel(Component.translatable("screen.incore.research.queue_empty"), TEXT_MUTED));
             return panel;
@@ -467,15 +468,17 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
         panel.addChild(sectionTitle(Component.translatable("screen.incore.research.queue_current")));
         panel.addChild(queueRow(snapshot.researchQueue().get(0), true));
 
-        Label queuedTitle = inlineLabel(Component.translatable("screen.incore.research.queue"), TEXT_PRIMARY, false);
-        Label reorderHint = inlineLabel(Component.translatable("screen.incore.research.queue_reorder_hint"), TEXT_MUTED, false);
+        Label queuedTitle = inlineLabel(Component.translatable("screen.incore.research.queue_upcoming"), TEXT_PRIMARY, false);
         UIElement queuedHeader = new UIElement().layout(layout -> {
             layout.widthPercent(100);
             layout.flexDirection(FlexDirection.ROW);
             layout.alignItems(AlignItems.CENTER);
-            layout.gapAll(14);
+            layout.gapAll(10);
         });
-        queuedHeader.addChildren(queuedTitle, reorderHint);
+        queuedHeader.addChild(queuedTitle);
+        if (snapshot.researchQueue().size() > 1) {
+            queuedHeader.addChild(inlineLabel(Component.translatable("screen.incore.research.queue_reorder_hint"), TEXT_MUTED, false));
+        }
         panel.addChild(queuedHeader);
 
         ScrollerView scroller = scroller();
@@ -1154,12 +1157,15 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
         label.setText(text);
         label.textStyle(style -> style
                 .textColor(color)
-                .adaptiveWidth(false)
+                .adaptiveWidth(true)
                 .textWrap(TextWrap.HIDE)
                 .fontSize(large ? 10 : 8)
                 .textAlignHorizontal(Horizontal.LEFT)
         );
-        label.layout(layout -> layout.widthAuto());
+        label.layout(layout -> {
+            layout.widthAuto();
+            layout.minWidth(0);
+        });
         return label;
     }
 
