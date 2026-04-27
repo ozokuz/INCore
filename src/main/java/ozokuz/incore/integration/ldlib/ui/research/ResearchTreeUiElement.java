@@ -459,14 +459,13 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
                     layout.gapAll(6);
                     layout.paddingAll(8);
                 });
-        panel.addChild(sectionTitle(Component.translatable("screen.incore.research.queue")));
         if (snapshot.researchQueue().isEmpty()) {
             panel.addChild(smallLabel(Component.translatable("screen.incore.research.queue_empty"), TEXT_MUTED));
             return panel;
         }
 
         panel.addChild(sectionTitle(Component.translatable("screen.incore.research.queue_current")));
-        panel.addChild(queueRow(snapshot.researchQueue().get(0), true));
+        panel.addChild(queueRow(snapshot.researchQueue().getFirst()));
 
         Label queuedTitle = inlineLabel(Component.translatable("screen.incore.research.queue_upcoming"), TEXT_PRIMARY, false);
         UIElement queuedHeader = new UIElement().layout(layout -> {
@@ -481,33 +480,27 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
         }
         panel.addChild(queuedHeader);
 
-        ScrollerView scroller = scroller();
-        scroller.layout(layout -> {
+        UIElement queueList = new UIElement().layout(layout -> {
             layout.flex(1);
             layout.widthPercent(100);
             layout.minHeight(88);
-        });
-        scroller.viewContainer.layout(layout -> {
-            layout.widthPercent(100);
             layout.flexDirection(FlexDirection.ROW);
-            layout.flexWrap(FlexWrap.WRAP);
             layout.gapAll(6);
         });
-        scroller.addScrollViewChild(queueSquare(snapshot.researchQueue().get(0), 0, true, false));
-        if (snapshot.researchQueue().size() == 1) {
-            scroller.addScrollViewChild(smallLabel(Component.translatable("screen.incore.research.queue_tail_empty"), TEXT_MUTED));
-        } else {
-            for (int i = 1; i < snapshot.researchQueue().size(); i++) {
-                scroller.addScrollViewChild(queueSquare(snapshot.researchQueue().get(i), i, false, true));
+        if (!snapshot.researchQueue().isEmpty()) {
+            for (int i = 0; i < snapshot.researchQueue().size(); i++) {
+                queueList.addChild(queueSquare(snapshot.researchQueue().get(i), i, i == 0, true));
             }
+        } else {
+            queueList.addChild(smallLabel(Component.translatable("screen.incore.research.queue_tail_empty"), TEXT_MUTED));
         }
-        panel.addChild(scroller);
+        panel.addChild(queueList);
         return panel;
     }
 
-    private UIElement queueRow(ResearchSnapshotSupport.QueueEntry entry, boolean current) {
+    private UIElement queueRow(ResearchSnapshotSupport.QueueEntry entry) {
         ResearchSnapshotSupport.NodeEntry node = snapshot.nodeById().get(entry.nodeId());
-        UIElement row = surface(current ? QUEUE_FILL_ACTIVE : QUEUE_FILL, PANEL_BORDER, 6)
+        UIElement row = surface(QUEUE_FILL_ACTIVE, PANEL_BORDER, 6)
                 .layout(layout -> {
                     layout.widthPercent(100);
                     layout.flexDirection(FlexDirection.COLUMN);
@@ -523,8 +516,8 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
         });
         top.addChildren(
                 iconFor(node).layout(layout -> {
-                    layout.width(current ? 18 : 16);
-                    layout.height(current ? 18 : 16);
+                    layout.width(18);
+                    layout.height(18);
                 }),
                 smallLabel(Component.literal(node == null ? entry.nodeId() : node.name()), TEXT_PRIMARY).layout(layout -> layout.flex(1))
         );
