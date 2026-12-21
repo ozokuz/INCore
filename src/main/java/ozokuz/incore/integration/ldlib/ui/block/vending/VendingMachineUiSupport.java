@@ -33,19 +33,17 @@ final class VendingMachineUiSupport {
     private static final IGuiTexture LEGACY_BUTTON_PRESSED = new BeveledRectTexture(0xFF727272, 0xFF000000, 0xFF4D4D4D, 0xFFD3D3D3, 0, 1);
     private static final IGuiTexture LEGACY_BUTTON_DISABLED = new BeveledRectTexture(0xFF414141, 0xFF111111, 0xFF5B5B5B, 0xFF222222, 0, 1);
 
-    static final int ROWS_PER_PAGE = 5;
     static final int TARGET_WINDOW_WIDTH = 384;
     static final int TARGET_WINDOW_HEIGHT = 470;
     static final int MIN_WINDOW_WIDTH = 352;
     static final int MIN_WINDOW_HEIGHT = 410;
-    static final int ROW_HEIGHT = 52;
-    static final int BUY_BUTTON_WIDTH = 68;
-    static final int NAV_BUTTON_WIDTH = 50;
+    static final int ROW_HEIGHT = 66;
+    static final int BUY_BUTTON_WIDTH = 60;
     static final int DONE_BUTTON_WIDTH = 84;
     static final int QUANTITY_BUTTON_WIDTH = 16;
     static final int MINI_BUTTON_HEIGHT = 20;
     static final int ACTION_BUTTON_HEIGHT = 20;
-    static final int COST_PANEL_WIDTH = 114;
+    static final int COST_PANEL_WIDTH = 98;
 
     private VendingMachineUiSupport() {
     }
@@ -60,16 +58,6 @@ final class VendingMachineUiSupport {
             return emptyData();
         }
         return parsed;
-    }
-
-    static List<VendingMachineService.VendingMachineOfferView> offersForPage(VendingMachineService.VendingMachineScreenData data, int page) {
-        int start = Math.max(0, page) * ROWS_PER_PAGE;
-        int end = Math.min(data.offers().size(), start + ROWS_PER_PAGE);
-        return start >= end ? List.of() : data.offers().subList(start, end);
-    }
-
-    static String pageLabel(VendingMachineUiState state, VendingMachineService.VendingMachineScreenData data) {
-        return Component.translatable("screen.incore.vending_machine.page", state.page() + 1, state.maxPages(data)).getString();
     }
 
     static Component modeLabel(VendingMachineService.VendingMachineScreenData data) {
@@ -134,7 +122,7 @@ final class VendingMachineUiSupport {
         element.layout(layout -> {
             layout.paddingHorizontal(6);
             layout.paddingVertical(4);
-            layout.gapAll(8);
+            layout.gapAll(6);
         });
         element.style(style -> style.backgroundTexture(new BeveledRectTexture(fillColor, accentColor, accentColor, fillColor, 0, 1)));
         return element;
@@ -182,6 +170,19 @@ final class VendingMachineUiSupport {
             style.textColor(color);
             style.textWrap(TextWrap.HIDE);
             style.adaptiveWidth(true);
+            style.textAlignHorizontal(Horizontal.LEFT);
+        });
+        return label;
+    }
+
+    static Label constrainedLabel(Component text, int color) {
+        Label label = new Label();
+        label.setText(text);
+        label.layout(layout -> layout.widthPercent(100));
+        label.textStyle(style -> {
+            style.textColor(color);
+            style.textWrap(TextWrap.HIDE);
+            style.adaptiveWidth(false);
             style.textAlignHorizontal(Horizontal.LEFT);
         });
         return label;

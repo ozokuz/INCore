@@ -110,7 +110,7 @@ final class VendingMachineUiElement extends UIElement implements IBindable<Strin
             layout.widthPercent(100);
             layout.alignItems(AlignItems.CENTER);
         });
-        band.addChildren(createHeaderLeft(), createHeaderCenter(), createHeaderRight());
+        band.addChildren(createHeaderLeft(), createHeaderCenter());
         return band;
     }
 
@@ -139,15 +139,6 @@ final class VendingMachineUiElement extends UIElement implements IBindable<Strin
         return center;
     }
 
-    private UIElement createHeaderRight() {
-        UIElement panel = new UIElement().layout(layout -> {
-            layout.width(56);
-            layout.alignItems(AlignItems.FLEX_END);
-        });
-        panel.addChild(VendingMachineUiSupport.label(Component.literal(VendingMachineUiSupport.pageLabel(state, data)), UIScreenTheme.VendingMachine.PAGE_TEXT));
-        return panel;
-    }
-
     private UIElement createBody() {
         UIElement body = new UIElement().layout(layout -> {
             layout.widthPercent(100);
@@ -156,12 +147,12 @@ final class VendingMachineUiElement extends UIElement implements IBindable<Strin
             layout.flexDirection(FlexDirection.COLUMN);
             layout.gapAll(8);
         });
-        List<VendingMachineService.VendingMachineOfferView> pageOffers = VendingMachineUiSupport.offersForPage(data, state.page());
-        if (pageOffers.isEmpty()) {
+        List<VendingMachineService.VendingMachineOfferView> offers = data.offers();
+        if (offers.isEmpty()) {
             body.addChild(emptyState());
             return body;
         }
-        for (VendingMachineService.VendingMachineOfferView offer : pageOffers) {
+        for (VendingMachineService.VendingMachineOfferView offer : offers) {
             body.addChild(createOfferRow(offer));
         }
         return body;
@@ -181,36 +172,60 @@ final class VendingMachineUiElement extends UIElement implements IBindable<Strin
             layout.widthPercent(100);
             layout.minHeight(VendingMachineUiSupport.ROW_HEIGHT);
             layout.flexDirection(FlexDirection.ROW);
-            layout.alignItems(AlignItems.CENTER);
-            layout.gapAll(8);
+            layout.alignItems(AlignItems.FLEX_START);
+            layout.gapAll(6);
         });
 
-        UIElement info = new UIElement().layout(layout -> {
+        UIElement contentColumn = new UIElement().layout(layout -> {
             layout.flex(1);
+            layout.flexDirection(FlexDirection.COLUMN);
+            layout.alignItems(AlignItems.FLEX_START);
+            layout.gapAll(4);
+            layout.minWidth(0);
+            layout.paddingTop(2);
+        });
+
+        UIElement titleRow = new UIElement().layout(layout -> {
+            layout.widthPercent(100);
             layout.flexDirection(FlexDirection.ROW);
             layout.alignItems(AlignItems.CENTER);
-            layout.gapAll(6);
+            layout.gapAll(4);
             layout.minWidth(0);
         });
-        UIElement textColumn = new UIElement().layout(layout -> {
+        UIElement titleColumn = new UIElement().layout(layout -> {
             layout.flex(1);
             layout.flexDirection(FlexDirection.COLUMN);
             layout.minWidth(0);
-            layout.gapAll(2);
         });
-        textColumn.addChildren(
-                VendingMachineUiSupport.label(VendingMachineUiSupport.rowTitle(offer), UIScreenTheme.VendingMachine.OFFER_NAME_TEXT),
-                VendingMachineUiSupport.label(
-                        offer.stockRemaining() > 0
-                                ? Component.translatable("screen.incore.vending_machine.stock", offer.stockRemaining())
-                                : Component.translatable("screen.incore.vending_machine.sold_out"),
-                        offer.stockRemaining() > 0 ? UIScreenTheme.VendingMachine.STOCK_OK_TEXT : UIScreenTheme.VendingMachine.STOCK_EMPTY_TEXT
-                )
-        );
-        info.addChildren(VendingMachineUiSupport.itemIconFromId(offer.previewItemId(), 16), textColumn);
+        titleColumn.addChild(VendingMachineUiSupport.constrainedLabel(VendingMachineUiSupport.rowTitle(offer), UIScreenTheme.VendingMachine.OFFER_NAME_TEXT));
+        titleRow.addChildren(VendingMachineUiSupport.itemIconFromId(offer.previewItemId(), 14), titleColumn);
+
+        UIElement detailsRow = new UIElement().layout(layout -> {
+            layout.widthPercent(100);
+            layout.flexDirection(FlexDirection.ROW);
+            layout.alignItems(AlignItems.FLEX_START);
+            layout.justifyContent(AlignContent.SPACE_BETWEEN);
+            layout.gapAll(6);
+            layout.minWidth(0);
+            layout.paddingLeft(18);
+            layout.paddingTop(8);
+        });
+
+        UIElement metaColumn = new UIElement().layout(layout -> {
+            layout.flex(2);
+            layout.minWidth(0);
+            layout.flexDirection(FlexDirection.COLUMN);
+        });
+        metaColumn.addChild(VendingMachineUiSupport.constrainedLabel(
+                offer.stockRemaining() > 0
+                        ? Component.translatable("screen.incore.vending_machine.stock", offer.stockRemaining())
+                        : Component.translatable("screen.incore.vending_machine.sold_out"),
+                offer.stockRemaining() > 0 ? UIScreenTheme.VendingMachine.STOCK_OK_TEXT : UIScreenTheme.VendingMachine.STOCK_EMPTY_TEXT
+        ));
 
         UIElement costColumn = new UIElement().layout(layout -> {
-            layout.width(VendingMachineUiSupport.COST_PANEL_WIDTH);
+            layout.flex(3);
+            layout.minWidth(VendingMachineUiSupport.COST_PANEL_WIDTH);
             layout.flexDirection(FlexDirection.COLUMN);
             layout.alignItems(AlignItems.CENTER);
             layout.gapAll(2);
@@ -228,12 +243,16 @@ final class VendingMachineUiElement extends UIElement implements IBindable<Strin
             costColumn.addChild(VendingMachineUiSupport.label(Component.literal(originalCost), UIScreenTheme.VendingMachine.STRIKE_TEXT));
         }
 
+        detailsRow.addChildren(metaColumn, costColumn);
+        contentColumn.addChildren(titleRow, detailsRow);
+
         UIElement quantityControls = new UIElement().layout(layout -> {
-            layout.width(56);
+            layout.width(48);
+            layout.heightPercent(100);
             layout.flexDirection(FlexDirection.ROW);
             layout.alignItems(AlignItems.CENTER);
             layout.justifyContent(AlignContent.CENTER);
-            layout.gapAll(3);
+            layout.gapAll(2);
         });
         quantityControls.addChildren(
                 quantityButton(Component.literal("-"), offer, -1, quantity > 1),
@@ -249,7 +268,16 @@ final class VendingMachineUiElement extends UIElement implements IBindable<Strin
         buy.setOnClick(event -> onBuyClient(offer));
         buy.setOnServerClick(event -> onBuyServer(offer));
 
-        row.addChildren(info, costColumn, quantityControls, buy);
+        UIElement buyWrap = new UIElement().layout(layout -> {
+            layout.width(VendingMachineUiSupport.BUY_BUTTON_WIDTH);
+            layout.minWidth(VendingMachineUiSupport.BUY_BUTTON_WIDTH);
+            layout.heightPercent(100);
+            layout.alignItems(AlignItems.CENTER);
+            layout.justifyContent(AlignContent.CENTER);
+        });
+        buyWrap.addChild(buy);
+
+        row.addChildren(contentColumn, quantityControls, buyWrap);
         return row;
     }
 
@@ -280,19 +308,11 @@ final class VendingMachineUiElement extends UIElement implements IBindable<Strin
         UIElement footer = new UIElement().layout(layout -> {
             layout.widthPercent(100);
             layout.flexDirection(FlexDirection.ROW);
-            layout.justifyContent(AlignContent.SPACE_BETWEEN);
+            layout.justifyContent(AlignContent.CENTER);
             layout.alignItems(AlignItems.CENTER);
             layout.gapAll(6);
             layout.paddingTop(2);
         });
-        UIElement leftControls = new UIElement().layout(layout -> {
-            layout.width(104);
-            layout.flexDirection(FlexDirection.ROW);
-            layout.gapAll(4);
-        }).addChildren(
-                navButton(Component.translatable("screen.incore.vending_machine.prev"), VendingMachineUiSupport.NAV_BUTTON_WIDTH, state.page() > 0, () -> state.previousPage()),
-                navButton(Component.translatable("screen.incore.vending_machine.next"), VendingMachineUiSupport.NAV_BUTTON_WIDTH, state.page() < state.maxPages(data) - 1, () -> state.nextPage(state.maxPages(data)))
-        );
         Button done = VendingMachineUiSupport.button(Component.translatable("gui.done"), VendingMachineUiSupport.DONE_BUTTON_WIDTH, true);
         done.setOnServerClick(event -> {
             ServerPlayer player = serverPlayer();
@@ -300,13 +320,7 @@ final class VendingMachineUiElement extends UIElement implements IBindable<Strin
                 player.closeContainer();
             }
         });
-        UIElement centerControls = new UIElement().layout(layout -> {
-            layout.flex(1);
-            layout.justifyContent(AlignContent.CENTER);
-            layout.alignItems(AlignItems.CENTER);
-        });
-        centerControls.addChild(done);
-        footer.addChildren(leftControls, centerControls, new UIElement().layout(layout -> layout.width(104)));
+        footer.addChild(done);
         return footer;
     }
 
@@ -436,19 +450,6 @@ final class VendingMachineUiElement extends UIElement implements IBindable<Strin
         });
         stateView.addChild(VendingMachineUiSupport.label(Component.literal("No offers available."), UIScreenTheme.VendingMachine.PAGE_TEXT));
         return stateView;
-    }
-
-    private Button navButton(Component text, int width, boolean active, Runnable action) {
-        Button button = VendingMachineUiSupport.miniButton(text, width, active);
-        button.setOnClick(event -> {
-            action.run();
-            rebuild();
-        });
-        button.setOnServerClick(event -> {
-            action.run();
-            rebuild();
-        });
-        return button;
     }
 
     private Button quantityButton(Component text, VendingMachineService.VendingMachineOfferView offer, int delta, boolean active) {

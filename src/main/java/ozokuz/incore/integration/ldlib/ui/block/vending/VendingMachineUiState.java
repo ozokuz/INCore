@@ -7,20 +7,7 @@ import ozokuz.incore.features.vendingmachine.VendingMachineService;
 
 final class VendingMachineUiState {
     private final Map<String, Integer> quantities = new HashMap<>();
-    private int page;
     private @Nullable String modalOfferId;
-
-    int page() {
-        return page;
-    }
-
-    void previousPage() {
-        page = Math.max(0, page - 1);
-    }
-
-    void nextPage(int maxPages) {
-        page = Math.min(Math.max(0, maxPages - 1), page + 1);
-    }
 
     void reconcile(VendingMachineService.VendingMachineScreenData data) {
         quantities.keySet().removeIf(id -> data.offers().stream().noneMatch(offer -> offer.id().equals(id)));
@@ -32,7 +19,6 @@ final class VendingMachineUiState {
             }
             quantities.put(offer.id(), Math.clamp(quantities.getOrDefault(offer.id(), 1), 1, max));
         }
-        page = Math.clamp(page, 0, Math.max(0, maxPages(data) - 1));
         if (modalOfferId != null && data.offers().stream().noneMatch(offer -> offer.id().equals(modalOfferId))) {
             modalOfferId = null;
         }
@@ -56,10 +42,6 @@ final class VendingMachineUiState {
             return;
         }
         quantities.put(offer.id(), Math.clamp(quantity(offer) + delta, 1, max));
-    }
-
-    int maxPages(VendingMachineService.VendingMachineScreenData data) {
-        return Math.max(1, (int) Math.ceil(data.offers().size() / (double) VendingMachineUiSupport.ROWS_PER_PAGE));
     }
 
     boolean modalOpen() {
