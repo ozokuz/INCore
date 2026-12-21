@@ -21,7 +21,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import dev.vfyjxf.taffy.style.AlignContent;
 import dev.vfyjxf.taffy.style.AlignItems;
 import dev.vfyjxf.taffy.style.FlexDirection;
-import dev.vfyjxf.taffy.style.FlexWrap;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -70,10 +69,16 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
     private static final int STATE_UNDISCOVERED_HOVER = 0xFF8464C2;
     private static final int STATE_UNDISCOVERED_PRESSED = 0xFF573E84;
     private static final int SELECTED_BORDER = 0xFFDCEBFF;
-    private static final int QUEUE_FILL = 0xCC1C2530;
-    private static final int QUEUE_FILL_ACTIVE = 0xCC223043;
-    private static final int QUEUE_PROGRESS_BG = 0xFF12181F;
-    private static final int QUEUE_PROGRESS_FILL = 0xFF5F9EDF;
+    private static final int QUEUE_FILL = 0xCC5F4B17;
+    private static final int QUEUE_FILL_ACTIVE = 0xCC88701E;
+    private static final int QUEUE_FILL_DRAG = 0xCCB6942B;
+    private static final int QUEUE_BORDER = 0xFF8E7524;
+    private static final int QUEUE_BORDER_ACTIVE = 0xFFE7D18B;
+    private static final int QUEUE_PROGRESS_BG = 0xFF211B10;
+    private static final int QUEUE_PROGRESS_FILL = 0xFFD2AF43;
+    private static final int QUEUE_BUTTON = 0xFF746022;
+    private static final int QUEUE_BUTTON_HOVER = 0xFF8B7328;
+    private static final int QUEUE_BUTTON_PRESSED = 0xFF5C4A18;
     private static final int BUTTON_DISABLED = 0xFF2C3642;
     private static final int BUTTON_DISABLED_BORDER = 0xFF465363;
     private static final int NODE_W = 110;
@@ -438,6 +443,9 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
             layout.height(18);
         });
         setButtonEnabled(cancel, cancelEnabled);
+        if (cancelEnabled) {
+            applyQueueButtonStyle(cancel);
+        }
         cancel.setOnClick(event -> PacketDistributor.sendToServer(new ResearchTreeCancelPayload(selected.id())));
 
         buttons.addChildren(queue, cancel);
@@ -500,7 +508,7 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
 
     private UIElement queueRow(ResearchSnapshotSupport.QueueEntry entry) {
         ResearchSnapshotSupport.NodeEntry node = snapshot.nodeById().get(entry.nodeId());
-        UIElement row = surface(QUEUE_FILL_ACTIVE, PANEL_BORDER, 6)
+        UIElement row = surface(QUEUE_FILL_ACTIVE, QUEUE_BORDER, 6)
                 .layout(layout -> {
                     layout.widthPercent(100);
                     layout.flexDirection(FlexDirection.COLUMN);
@@ -526,6 +534,7 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
             layout.width(20);
             layout.height(18);
         });
+        applyQueueButtonStyle(cancel);
         cancel.setOnClick(event -> PacketDistributor.sendToServer(new ResearchTreeCancelPayload(entry.nodeId())));
         top.addChild(cancel);
 
@@ -535,20 +544,20 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
                 queueProgressBar(entry),
                 smallLabel(Component.literal(overallProgress(entry) + "/" + overallRequired(entry)), TEXT_MUTED)
         );
-        row.addEventListener(UIEvents.MOUSE_DOWN, event -> selectNode(entry.nodeId()));
+        row.addEventListener(UIEvents.MOUSE_DOWN, event -> selectQueueNode(entry.nodeId()));
         return row;
     }
 
     private UIElement queueSquare(ResearchSnapshotSupport.QueueEntry entry, int queueIndex, boolean current, boolean draggable) {
         ResearchSnapshotSupport.NodeEntry node = snapshot.nodeById().get(entry.nodeId());
-        UIElement square = surface(current ? QUEUE_FILL_ACTIVE : QUEUE_FILL, PANEL_BORDER, 6)
+        UIElement square = surface(current ? QUEUE_FILL_ACTIVE : QUEUE_FILL, QUEUE_BORDER, 5)
                 .layout(layout -> {
-                    layout.width(58);
+                    layout.width(56);
                     layout.height(58);
                     layout.flexDirection(FlexDirection.COLUMN);
-                    layout.alignItems(AlignItems.CENTER);
+                    layout.alignItems(AlignItems.STRETCH);
                     layout.justifyContent(AlignContent.CENTER);
-                    layout.gapAll(4);
+                    layout.gapAll(2);
                 })
                 .style(style -> style.tooltips(
                         Component.literal(node == null ? entry.nodeId() : node.name()),
@@ -556,24 +565,40 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
                         Component.translatable("screen.incore.research.queue_progress", overallProgress(entry), overallRequired(entry)),
                         Component.translatable("screen.incore.research.queue_runs", entry.completedRuns(), entry.requiredRuns())
                 ));
+        applyQueueItemStyle(square, current, false, false);
+        Button remove = actionButton(Component.literal("×"), 0);
+        remove.layout(layout -> {
+            layout.widthPercent(100);
+            layout.height(8);
+        });
+        applyQueueButtonStyle(remove);
+        remove.addEventListener(UIEvents.MOUSE_DOWN, event -> event.stopPropagation());
+        remove.setOnClick(event -> PacketDistributor.sendToServer(new ResearchTreeCancelPayload(entry.nodeId())));
         square.addChildren(
                 iconFor(node).layout(layout -> {
-                    layout.width(18);
-                    layout.height(18);
+                    layout.width(14);
+                    layout.height(14);
+                    layout.alignSelf(AlignItems.CENTER);
                 }),
-                compactProgressBar(entry)
+                compactProgressBar(entry),
+                remove
         );
         square.addEventListener(UIEvents.MOUSE_DOWN, event -> {
-            selectNode(entry.nodeId(), false);
+            selectQueueNode(entry.nodeId());
             if (draggable) {
+                applyQueueItemStyle(square, current, true, false);
                 square.startDrag(new QueueDrag(entry.nodeId(), queueIndex), null);
             }
         });
         if (draggable) {
+            square.addEventListener(UIEvents.DRAG_ENTER, event -> applyQueueItemStyle(square, current, false, true));
+            square.addEventListener(UIEvents.DRAG_LEAVE, event -> applyQueueItemStyle(square, current, false, false));
+            square.addEventListener(UIEvents.DRAG_END, event -> applyQueueItemStyle(square, current, false, false));
             square.addEventListener(UIEvents.DRAG_PERFORM, event -> {
                 if (event.dragHandler.draggingObject instanceof QueueDrag drag && drag.index() != queueIndex) {
                     PacketDistributor.sendToServer(new ResearchTreeReorderQueuePayload(drag.nodeId(), queueIndex));
                 }
+                applyQueueItemStyle(square, current, false, false);
             });
             square.style(style -> style.tooltips(
                     Component.literal(node == null ? entry.nodeId() : node.name()),
@@ -620,6 +645,19 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
 
     private void selectNode(String nodeId) {
         selectNode(nodeId, false);
+    }
+
+    private void selectQueueNode(String nodeId) {
+        ResearchSnapshotSupport.NodeEntry node = snapshot.nodeById().get(nodeId);
+        if (node != null && !node.treeId().isBlank() && !node.treeId().equals(selectedTreeId)) {
+            selectedTreeId = node.treeId();
+            selectedNodeId = node.id();
+            selectedNodeSync.setText(selectedNodeId);
+            pendingGraphFocus = true;
+            rebuild();
+            return;
+        }
+        selectNode(nodeId, true);
     }
 
     private void selectNode(String nodeId, boolean centerGraph) {
@@ -1123,6 +1161,15 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
                 .style(style -> style.backgroundTexture(RectTexture.of(color)));
     }
 
+    private static void applyQueueItemStyle(UIElement element, boolean current, boolean dragging, boolean dropTarget) {
+        int fill = dragging ? QUEUE_FILL_DRAG : (current ? QUEUE_FILL_ACTIVE : QUEUE_FILL);
+        int border = dropTarget ? QUEUE_BORDER_ACTIVE : QUEUE_BORDER;
+        element.style(style -> {
+            style.backgroundTexture(RectTexture.of(fill));
+            style.overlayTexture(new ColorBorderTexture(1, border));
+        });
+    }
+
     private static Label label(Component text, int color, boolean large) {
         Label label = new Label();
         label.setText(text);
@@ -1184,6 +1231,20 @@ final class ResearchTreeUiElement extends UIElement implements IBindable<String>
     private static void setButtonEnabled(Button button, boolean enabled) {
         button.setActive(enabled);
         applyButtonStyle(button, enabled);
+    }
+
+    private static void applyQueueButtonStyle(Button button) {
+        button.textStyle(style -> style
+                .textColor(TEXT_PRIMARY)
+                .adaptiveWidth(false)
+                .textWrap(TextWrap.HIDE)
+                .textAlignHorizontal(Horizontal.CENTER)
+        );
+        button.buttonStyle(style -> style
+                .baseTexture(RectTexture.of(QUEUE_BUTTON))
+                .hoverTexture(RectTexture.of(QUEUE_BUTTON_HOVER))
+                .pressedTexture(RectTexture.of(QUEUE_BUTTON_PRESSED))
+        );
     }
 
     private static void applyButtonStyle(Button button, boolean enabled) {
