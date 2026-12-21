@@ -189,7 +189,9 @@ public final class DungeonCrystalModificationStationUi {
                 return 1;
             }
         };
-        return machineSlot(slot, 3);
+        ItemSlot itemSlot = machineSlot(slot, 3);
+        itemSlot.slotStyle(style -> style.acceptQuickMove(false));
+        return itemSlot;
     }
 
     private static ItemSlot outputSlot(DungeonCrystalModificationStationBlockEntity blockEntity) {

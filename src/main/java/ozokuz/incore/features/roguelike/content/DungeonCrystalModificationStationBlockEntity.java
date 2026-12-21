@@ -120,7 +120,7 @@ public class DungeonCrystalModificationStationBlockEntity extends BlockEntity im
         }
 
         if (!raw.contains(":")) {
-            return ResourceLocation.fromNamespaceAndPath("incore", raw);
+            return ResourceLocation.tryParse("incore:" + raw);
         }
         return null;
     }
